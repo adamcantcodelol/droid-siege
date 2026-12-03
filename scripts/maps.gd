@@ -634,7 +634,7 @@ func _terrain(layout: String) -> void:
 							done = true
 			if not done:
 				push_warning("no room for %s interior complex" % layout)
-		if layout in ["geonosis", "mustafar", "kamino"]:
+		if layout in ["geonosis", "mustafar", "kamino", "umbara", "christophsis", "felucia"]:
 			# second, smaller 2x2 outpost on the far side (reverse deterministic scan)
 			var done2 := false
 			for gx in range(72, -73, -6):
@@ -699,6 +699,16 @@ func _dress(layout: String) -> void:
 ## overlook with covered ground underneath, and a south-east canyon ridge.
 func _geonosis_landmarks(rock: Color, cliff: Color) -> void:
 	var stone := cliff.darkened(0.1)
+	# --- v1.4b: fortress rampart south of ALPHA: a 30 m walkable wall, ramps at both ends,
+	# crenellated parapet on the droid (south) side
+	B.platform(Vector3(25, 0, -50), Vector3(30, 4, 3), stone, [2, 3], rock)
+	for k in 7:
+		var x := 12.0 + k * 4.3
+		if absf(x - 25.0) > 1.5:
+			B.box(Vector3(x, 4.6, -51.25), Vector3(1.6, 1.2, 0.5), stone.darkened(0.1))
+	if B.q > 0:
+		for x in [14.0, 36.0]:
+			B.prop("antenna", Vector3(x, 4, -49), 0.0, 2.4, "none", Color(1.1, 0.8, 0.6))
 	# --- arena ruin (NW)
 	var c := Vector3(-56, 0, -62)
 	var R := 13.0
