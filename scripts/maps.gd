@@ -609,18 +609,18 @@ func _terrain(layout: String) -> void:
 		_umbara_landmarks(rock, cliff)
 	elif layout == "christophsis":
 		_christophsis_landmarks(rock, cliff)
-	var cx: Dictionary = {   # multi-room interior complexes: [cells x, cells z, wall colour, accent]
-		"geonosis": [3, 2, Color(0.72, 0.5, 0.32), Color(0.9, 0.6, 0.3)],
+	var cx: Dictionary = {   # multi-room interior complexes: [cells x, cells z, wall colour, accent, (storeys)]
+		"geonosis": [3, 2, Color(0.72, 0.5, 0.32), Color(0.9, 0.6, 0.3), 2],
 		"mustafar": [3, 2, metal, Color(1.0, 0.45, 0.15)],
 		"kamino": [2, 3, Color(0.82, 0.86, 0.9), Color(0.4, 0.8, 1.0)],
 		"felucia": [2, 2, Color(0.45, 0.48, 0.4), Color(0.6, 0.9, 0.5)],
-		"umbara": [3, 2, Color(0.24, 0.22, 0.32), Color(0.6, 0.4, 1.0)],
-		"christophsis": [3, 3, Color(0.5, 0.58, 0.66), Color(0.5, 0.9, 1.1)],
+		"umbara": [3, 2, Color(0.24, 0.22, 0.32), Color(0.6, 0.4, 1.0), 2],
+		"christophsis": [3, 3, Color(0.5, 0.58, 0.66), Color(0.5, 0.9, 1.1), 2],
 	}
 	if cx.has(layout):
 		var spec: Array = cx[layout]
 		var put_cx := func(p: Vector3, _rad: float) -> void:
-			B.complex(p, 0.0, spec[0], spec[1], 7.0, spec[2], spec[3])
+			B.complex(p, 0.0, spec[0], spec[1], 7.0, spec[2], spec[3], spec[4] if spec.size() > 4 else 1)
 			rooms_keep.append(p)
 			terrain_pieces += 1
 		if _try_place(1, 14.0, 14.0, put_cx) == 0:

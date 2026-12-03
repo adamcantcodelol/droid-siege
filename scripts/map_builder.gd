@@ -374,11 +374,12 @@ func building(c: Vector3, yaw: float, w: float, d: float, color: Color, accent: 
 ## Multi-room interior: an nx-by-nz grid of rooms (cell metres square) under one roof. Every inner
 ## wall has a doorway; outer walls alternate door/solid so there are several ways in. Collision is the
 ## same on every quality; only the ceiling light panels are Medium/High.
-func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color, accent: Color) -> void:
+func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color, accent: Color, floors := 1) -> void:
 	var bs := Basis(Vector3.UP, yaw)
 	var h := 3.4
 	var t := 0.4
 	var dw := 2.6
+	var fh := h + 0.4          # floor-to-floor height (walls + slab)
 	var rot := Vector3(0, yaw, 0)
 	var W := nx * cell
 	var D := nz * cell
@@ -395,60 +396,68 @@ func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color
 		for sgn in [-1.0, 1.0]:
 			put.call(mid + ax * sgn * (dw / 2.0 + half / 2.0) + Vector3(0, h / 2.0, 0), sz.call(half + t * 0.5, h), col)
 		put.call(mid + Vector3(0, (h + 2.7) / 2.0, 0), sz.call(dw, h - 2.7), col)
-	for j in nz + 1:
-		var z := -D / 2.0 + j * cell
+	for f in floors:
+		var y := f * fh
+		var par := f % 2   # upper floor flips the outer door pattern: its -Z door is where the ramp lands
+		for j in nz + 1:
+			var z := -D / 2.0 + j * cell
+			for i in nx:
+				var outer := j == 0 or j == nz
+				seg.call(Vector3(-W / 2.0 + (i + 0.5) * cell, y, z), true, cell, (not outer) or (i + j) % 2 == par, color if outer else color.darkened(0.1))
+		for i in nx + 1:
+			var x := -W / 2.0 + i * cell
+			for j in nz:
+				var outer := i == 0 or i == nx
+				seg.call(Vector3(x, y, -D / 2.0 + (j + 0.5) * cell), false, cell, (not outer) or (i + j) % 2 == 1 - par, color if outer else color.darkened(0.1))
+		put.call(Vector3(0, y + h + 0.2, 0), Vector3(W + 0.6, 0.4, D + 0.6), color.darkened(0.25))
 		for i in nx:
-			var outer := j == 0 or j == nz
-			seg.call(Vector3(-W / 2.0 + (i + 0.5) * cell, 0, z), true, cell, (not outer) or (i + j) % 2 == 0, color if outer else color.darkened(0.1))
-	for i in nx + 1:
-		var x := -W / 2.0 + i * cell
-		for j in nz:
-			var outer := i == 0 or i == nx
-			seg.call(Vector3(x, 0, -D / 2.0 + (j + 0.5) * cell), false, cell, (not outer) or (i + j) % 2 == 1, color if outer else color.darkened(0.1))
-	put.call(Vector3(0, h + 0.2, 0), Vector3(W + 0.6, 0.4, D + 0.6), color.darkened(0.25))
-	put.call(Vector3(0, h + 0.45, 0), Vector3(W * 0.6, 0.15, D * 0.6), accent)
-	# walkable roof: ramp off a solid stretch of the -Z wall (cell i=1 is never a door there)
+			for j in nz:
+				var lc := Vector3(-W / 2.0 + (i + 0.5) * cell, y, -D / 2.0 + (j + 0.5) * cell)
+				rooms.append(c + bs * lc)
+				var fl := MeshInstance3D.new()
+				var fm := BoxMesh.new()
+				fm.size = Vector3(cell - 0.5, 0.03, cell - 0.5)
+				fm.material = mat(color.darkened(0.45 if (i + j) % 2 == 0 else 0.55), 0.8)
+				fl.mesh = fm
+				fl.position = c + bs * (lc + Vector3(0, 0.015, 0))
+				fl.rotation = rot
+				deco.add_child(fl)
+				if q > 0:
+					var panel := MeshInstance3D.new()
+					var pm := BoxMesh.new()
+					pm.size = Vector3(1.4, 0.05, 1.4)
+					pm.material = mat(accent.lightened(0.4), 0.5, 1.5)
+					panel.mesh = pm
+					panel.position = c + bs * (lc + Vector3(0, h - 0.05, 0))
+					panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					deco.add_child(panel)
+				# cover in one corner per room (alternating), clear of the centred doorways
+				var cs := 1.0 if (i + j) % 2 == 0 else -1.0
+				prop("crate", c + bs * (lc + Vector3(cs * (cell / 2.0 - 1.1), 0, cell / 2.0 - 1.1)), yaw + 0.2, 1.1, "box")
+	var top := floors * fh
+	put.call(Vector3(0, top + 0.05, 0), Vector3(W * 0.6, 0.15, D * 0.6), accent)
+	# ramp off a solid stretch of the -Z wall (cell i=1 is never a ground-floor door there) up to the
+	# roof (1 floor) or the upper storey's doorway (2 floors)
 	var rx := -W / 2.0 + 1.5 * cell
-	ramp(c + bs * Vector3(rx, 0, -D / 2.0 - 9.5), c + bs * Vector3(rx, h + 0.4, -D / 2.0 - 0.3), 3.0, color.darkened(0.2))
-	decks.append(c + Vector3(0, h + 0.4, 0))
-	for sx in [-1.0, 1.0]:
-		prop("crate", c + bs * Vector3(sx * (W / 2.0 - 1.2), h + 0.4, D / 2.0 - 1.2), yaw, 1.0, "box")
-	if q > 0:   # Medium/High: glowing accent strip under the roof edge (visual only)
-		for e in [[Vector3(0, h - 0.3, -D / 2.0 - 0.25), Vector3(W, 0.12, 0.06)], [Vector3(0, h - 0.3, D / 2.0 + 0.25), Vector3(W, 0.12, 0.06)],
-				[Vector3(-W / 2.0 - 0.25, h - 0.3, 0), Vector3(0.06, 0.12, D)], [Vector3(W / 2.0 + 0.25, h - 0.3, 0), Vector3(0.06, 0.12, D)]]:
-			var st := MeshInstance3D.new()
-			var sm2 := BoxMesh.new()
-			sm2.size = e[1]
-			sm2.material = mat(accent, 0.5, 1.2)
-			st.mesh = sm2
-			st.position = c + bs * (e[0] as Vector3)
-			st.rotation = rot
-			st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			deco.add_child(st)
-	for i in nx:
-		for j in nz:
-			var lc := Vector3(-W / 2.0 + (i + 0.5) * cell, 0, -D / 2.0 + (j + 0.5) * cell)
-			rooms.append(c + bs * lc)
-			var fl := MeshInstance3D.new()
-			var fm := BoxMesh.new()
-			fm.size = Vector3(cell - 0.5, 0.03, cell - 0.5)
-			fm.material = mat(color.darkened(0.45 if (i + j) % 2 == 0 else 0.55), 0.8)
-			fl.mesh = fm
-			fl.position = c + bs * (lc + Vector3(0, 0.015, 0))
-			fl.rotation = rot
-			deco.add_child(fl)
-			if q > 0:
-				var panel := MeshInstance3D.new()
-				var pm := BoxMesh.new()
-				pm.size = Vector3(1.4, 0.05, 1.4)
-				pm.material = mat(accent.lightened(0.4), 0.5, 1.5)
-				panel.mesh = pm
-				panel.position = c + bs * (lc + Vector3(0, h - 0.05, 0))
-				panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				deco.add_child(panel)
-			# cover in one corner per room (alternating), clear of the centred doorways
-			var cs := 1.0 if (i + j) % 2 == 0 else -1.0
-			prop("crate", c + bs * (lc + Vector3(cs * (cell / 2.0 - 1.1), 0, cell / 2.0 - 1.1)), yaw + 0.2, 1.1, "box")
+	ramp(c + bs * Vector3(rx, 0, -D / 2.0 - 9.5), c + bs * Vector3(rx, fh, -D / 2.0 - 0.3), 3.0, color.darkened(0.2))
+	if floors == 1:
+		decks.append(c + Vector3(0, fh, 0))
+		for sx in [-1.0, 1.0]:
+			prop("crate", c + bs * Vector3(sx * (W / 2.0 - 1.2), fh, D / 2.0 - 1.2), yaw, 1.0, "box")
+	if q > 0:   # Medium/High: glowing accent strip under each roof edge (visual only)
+		for f in floors:
+			var ey := f * fh + h - 0.3
+			for e in [[Vector3(0, ey, -D / 2.0 - 0.25), Vector3(W, 0.12, 0.06)], [Vector3(0, ey, D / 2.0 + 0.25), Vector3(W, 0.12, 0.06)],
+					[Vector3(-W / 2.0 - 0.25, ey, 0), Vector3(0.06, 0.12, D)], [Vector3(W / 2.0 + 0.25, ey, 0), Vector3(0.06, 0.12, D)]]:
+				var st := MeshInstance3D.new()
+				var sm2 := BoxMesh.new()
+				sm2.size = e[1]
+				sm2.material = mat(accent, 0.5, 1.2)
+				st.mesh = sm2
+				st.position = c + bs * (e[0] as Vector3)
+				st.rotation = rot
+				st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				deco.add_child(st)
 
 
 ## Animated lava (scrolling procedural shader, unshaded so it glows without lights). Burns troopers.
