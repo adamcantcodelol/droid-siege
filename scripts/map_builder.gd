@@ -433,6 +433,18 @@ func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color
 					deco.add_child(panel)
 				# cover in one corner per room (alternating), clear of the centred doorways
 				var cs := 1.0 if (i + j) % 2 == 0 else -1.0
+				if q > 0:   # Medium/High: wall console with a lit screen in the opposite corner (no collision)
+					for part in [[Vector3(-cs * (cell / 2.0 - 1.4), 0.5, cell / 2.0 - 0.6), Vector3(1.6, 1.0, 0.5), Color(0.25, 0.26, 0.3), 0.0],
+							[Vector3(-cs * (cell / 2.0 - 1.4), 1.3, cell / 2.0 - 0.4), Vector3(1.3, 0.5, 0.05), accent.lightened(0.3), 1.8]]:
+						var con := MeshInstance3D.new()
+						var cm := BoxMesh.new()
+						cm.size = part[1]
+						cm.material = mat(part[2], 0.5, part[3])
+						con.mesh = cm
+						con.position = c + bs * (lc + (part[0] as Vector3))
+						con.rotation = rot
+						con.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+						deco.add_child(con)
 				prop("crate", c + bs * (lc + Vector3(cs * (cell / 2.0 - 1.1), 0, cell / 2.0 - 1.1)), yaw + 0.2, 1.1, "box")
 	var top := floors * fh
 	put.call(Vector3(0, top + 0.05, 0), Vector3(W * 0.6, 0.15, D * 0.6), accent)

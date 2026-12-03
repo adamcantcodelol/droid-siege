@@ -611,8 +611,8 @@ func _terrain(layout: String) -> void:
 		_christophsis_landmarks(rock, cliff)
 	var cx: Dictionary = {   # multi-room interior complexes: [cells x, cells z, wall colour, accent, (storeys)]
 		"geonosis": [3, 2, Color(0.72, 0.5, 0.32), Color(0.9, 0.6, 0.3), 2],
-		"mustafar": [3, 2, metal, Color(1.0, 0.45, 0.15)],
-		"kamino": [2, 3, Color(0.82, 0.86, 0.9), Color(0.4, 0.8, 1.0)],
+		"mustafar": [3, 2, metal, Color(1.0, 0.45, 0.15), 2],
+		"kamino": [2, 3, Color(0.82, 0.86, 0.9), Color(0.4, 0.8, 1.0), 2],
 		"felucia": [2, 2, Color(0.45, 0.48, 0.4), Color(0.6, 0.9, 0.5)],
 		"umbara": [3, 2, Color(0.24, 0.22, 0.32), Color(0.6, 0.4, 1.0), 2],
 		"christophsis": [3, 3, Color(0.5, 0.58, 0.66), Color(0.5, 0.9, 1.1), 2],
