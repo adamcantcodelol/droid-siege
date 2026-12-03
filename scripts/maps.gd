@@ -579,6 +579,8 @@ func _terrain(layout: String) -> void:
 		var sides := [0, 1] if r.randf() < 0.5 else [2, 3]
 		B.platform(p, Vector3(rad, r.randf_range(2.4, 3.6), rad), metal if layout in ["mustafar", "kamino", "umbara"] else cliff, sides, Color(0, 0, 0, 0), layout in ["kamino", "mustafar"])
 		terrain_pieces += 1
+	if layout == "geonosis":
+		_geonosis_landmarks(rock, cliff)
 	match layout:
 		"kamino":
 			_try_place(5, 7.0, 10.0, plat_fn)       # stilted platforms
@@ -588,6 +590,8 @@ func _terrain(layout: String) -> void:
 		"christophsis", "umbara":
 			_try_place(3, 7.0, 9.0, plat_fn)
 			_try_place(6, 7.0, 11.0, hill_fn)
+		"geonosis":
+			_try_place(4, 7.0, 10.0, hill_fn)       # hand-built landmarks carry the rest
 		_:
 			_try_place(8, 7.0, 12.0, hill_fn)
 			_try_place(2, 7.0, 9.0, plat_fn)
@@ -622,3 +626,51 @@ func _dress(layout: String) -> void:
 		# High: a few extra coloured lights around the posts
 		for c in M["posts"]:
 			B.light(c + Vector3(0, 4, 0), M.get("lz_glow", Color(1, 0.8, 0.5)), 0.8, 14.0)
+
+
+# ----------------------------------------------------------------------- v1.4 Geonosis hand-built
+## Battlefront-style set pieces: a ruined petranaki arena (walkable wall-top ring reached by two
+## ramps, two gates, centre spire), a forward trench line across the south lane, a stilted east
+## overlook with covered ground underneath, and a south-east canyon ridge.
+func _geonosis_landmarks(rock: Color, cliff: Color) -> void:
+	var stone := cliff.darkened(0.1)
+	# --- arena ruin (NW)
+	var c := Vector3(-56, 0, -62)
+	var R := 13.0
+	var segs := 10
+	for i in segs:
+		if i == 0 or i == 5:
+			continue   # gates (north-east and south-west)
+		var a := TAU * (float(i) + 0.5) / float(segs)
+		var dir := Vector3(sin(a), 0, cos(a))
+		var h := 3.6 if i in [4, 9] else 5.0     # broken, uneven rim (not on the ramp segments)
+		B.box(c + dir * R + Vector3(0, h / 2.0, 0), Vector3(8.6, h, 3.8), stone, Vector3(0, a, 0), true, true)
+	for k in [2, 7]:
+		var a2 := TAU * (float(k) + 0.5) / float(segs)
+		var d2 := Vector3(sin(a2), 0, cos(a2))
+		B.ramp(c + d2 * (R + 13.5), c + d2 * (R + 1.5) + Vector3(0, 5.0, 0), 3.2, rock)   # outside ramps up to the rim
+		B.decks.append(c + d2 * R + Vector3(0, 5.0, 0))
+	B.cyl(c, 1.6, 0.5, 14.0, rock.lightened(0.05), true, 7)
+	for k in 4:
+		var a3 := TAU * float(k) / 4.0 + 0.4
+		B.box(c + Vector3(sin(a3), 0, cos(a3)) * 6.0 + Vector3(0, 0.6, 0), Vector3(2.4, 1.2, 1.0), stone, Vector3(0, a3, 0))  # cover blocks
+	rooms_keep.append(c)
+	# --- trench line across the south lane (two staggered berms, sandbags on top)
+	for row in [[46.0, -11.0, 11.0], [52.0, -16.0, 6.0]]:
+		for x in [row[1], row[2]]:
+			B.box(Vector3(x, 0.6, row[0]), Vector3(12.0, 1.2, 1.6), cliff, Vector3.ZERO, true)
+			B.prop("sack_trench", Vector3(x, 1.2, row[0]), 0.0, 0.8, "none")
+	# --- east overlook on stilts: high ground over post BRAVO, covered ground underneath
+	B.platform(Vector3(78, 0, -15), Vector3(10, 5, 24), Color(0.5, 0.42, 0.36), [0, 1], rock, true)
+	B.prop("sack_trench", Vector3(74, 5, -15), PI / 2.0, 1.0, "none")
+	B.prop("turret_cannon", Vector3(80, 5, -22), -PI / 2.0, 1.6, "none")
+	# --- south-east canyon ridge (long, walkable, splits the LZ approach)
+	B.hill(Vector3(50, 0, 66), 7.5, 3.0, 3.4, rock, 1.8, 1.0, 0.0, 8)
+	if B.q > 0:
+		# Medium/High: banners, wreckage and spires around the set pieces (visual only)
+		for k in 6:
+			var a4 := TAU * float(k) / 6.0
+			B.prop("rock_formation", c + Vector3(sin(a4), 0, cos(a4)) * 22.0, a4, r.randf_range(6.0, 10.0), "none", Color(1.25, 0.82, 0.6))
+		for p in [Vector3(-4, 0, 49), Vector3(15, 0, 55), Vector3(70, 0, -2), Vector3(-48, 0, -50)]:
+			B.prop("barrel", p, r.randf() * TAU, 1.1, "none", Color(1.0, 0.85, 0.75))
+		B.prop("gunship", Vector3(-30, 0, -40), 0.9, 2.6, "none", Color(0.95, 0.9, 0.85))   # second LAAT wreck
