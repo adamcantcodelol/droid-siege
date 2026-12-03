@@ -554,6 +554,21 @@ func _fits(p: Vector3, rad: float) -> bool:
 	return true
 
 
+## True when nothing solid (and no lava / spawn) is within rad of p; ignores the post exclusion.
+func _body_clear(p: Vector3, rad: float) -> bool:
+	if absf(p.x) > 82.0 or absf(p.z) > 82.0 or B.in_lava(p):
+		return false
+	for c in B.spawn_points + [M["lz"]] + M["spawns"]:
+		if Vector2(p.x - c.x, p.z - c.z).length() < rad + 5.0:
+			return false
+	for b in B.parent.get_children():
+		if b is StaticBody3D and (b as Node3D).position.y > -0.01:
+			var bp: Vector3 = (b as Node3D).position
+			if Vector2(p.x - bp.x, p.z - bp.z).length() < rad + _footprint(b):
+				return false
+	return true
+
+
 ## Rough horizontal radius of a static body (big temple/hangar boxes, not just their centre).
 func _footprint(b: Node) -> float:
 	for ch in b.get_children():
@@ -609,6 +624,15 @@ func _terrain(layout: String) -> void:
 		_umbara_landmarks(rock, cliff)
 	elif layout == "christophsis":
 		_christophsis_landmarks(rock, cliff)
+	# v1.4b: low cover walls ringing every command post (BF2-style capture fights), only where clear
+	var cover_col: Color = M.get("post_col", Color(0.62, 0.62, 0.66)).darkened(0.25)
+	for pi in M["posts"].size():
+		var pc: Vector3 = M["posts"][pi]
+		for k in 4:
+			var a := TAU * float(k) / 4.0 + 0.5 * float(pi) + 0.4
+			var wp := pc + Vector3(sin(a), 0, cos(a)) * 11.5
+			if _body_clear(wp, 3.0):
+				B.box(wp + Vector3(0, 0.65, 0), Vector3(4.0, 1.3, 0.6), cover_col, Vector3(0, a, 0), true)
 	var cx: Dictionary = {   # multi-room interior complexes: [cells x, cells z, wall colour, accent, (storeys)]
 		"geonosis": [3, 2, Color(0.72, 0.5, 0.32), Color(0.9, 0.6, 0.3), 2],
 		"mustafar": [3, 2, metal, Color(1.0, 0.45, 0.15), 2],
