@@ -407,6 +407,24 @@ func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color
 			seg.call(Vector3(x, 0, -D / 2.0 + (j + 0.5) * cell), false, cell, (not outer) or (i + j) % 2 == 1, color if outer else color.darkened(0.1))
 	put.call(Vector3(0, h + 0.2, 0), Vector3(W + 0.6, 0.4, D + 0.6), color.darkened(0.25))
 	put.call(Vector3(0, h + 0.45, 0), Vector3(W * 0.6, 0.15, D * 0.6), accent)
+	# walkable roof: ramp off a solid stretch of the -Z wall (cell i=1 is never a door there)
+	var rx := -W / 2.0 + 1.5 * cell
+	ramp(c + bs * Vector3(rx, 0, -D / 2.0 - 9.5), c + bs * Vector3(rx, h + 0.4, -D / 2.0 - 0.3), 3.0, color.darkened(0.2))
+	decks.append(c + Vector3(0, h + 0.4, 0))
+	for sx in [-1.0, 1.0]:
+		prop("crate", c + bs * Vector3(sx * (W / 2.0 - 1.2), h + 0.4, D / 2.0 - 1.2), yaw, 1.0, "box")
+	if q > 0:   # Medium/High: glowing accent strip under the roof edge (visual only)
+		for e in [[Vector3(0, h - 0.3, -D / 2.0 - 0.25), Vector3(W, 0.12, 0.06)], [Vector3(0, h - 0.3, D / 2.0 + 0.25), Vector3(W, 0.12, 0.06)],
+				[Vector3(-W / 2.0 - 0.25, h - 0.3, 0), Vector3(0.06, 0.12, D)], [Vector3(W / 2.0 + 0.25, h - 0.3, 0), Vector3(0.06, 0.12, D)]]:
+			var st := MeshInstance3D.new()
+			var sm2 := BoxMesh.new()
+			sm2.size = e[1]
+			sm2.material = mat(accent, 0.5, 1.2)
+			st.mesh = sm2
+			st.position = c + bs * (e[0] as Vector3)
+			st.rotation = rot
+			st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			deco.add_child(st)
 	for i in nx:
 		for j in nz:
 			var lc := Vector3(-W / 2.0 + (i + 0.5) * cell, 0, -D / 2.0 + (j + 0.5) * cell)
