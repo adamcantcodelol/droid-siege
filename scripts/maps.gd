@@ -862,6 +862,17 @@ func _umbara_landmarks(rock: Color, cliff: Color) -> void:
 	for x in [-20.0, 20.0]:
 		B.box(Vector3(x, 0.7, 50), Vector3(12.0, 1.4, 1.6), cliff, Vector3.ZERO, true)
 	B.platform(Vector3(0, 0, 40), Vector3(24, 4, 3), hull, [2, 3], rock, true)   # runway gantry
+	# v1.4b: south trench line (droid side): paired berms forming a 4 m wide trench, gaps to run
+	# through, kept off the runway (x +-8)
+	for sx in [-1.0, 1.0]:
+		for span in [[9.0, 17.0], [20.0, 31.0]]:
+			var mx: float = sx * (span[0] + span[1]) / 2.0
+			var ln: float = span[1] - span[0]
+			for z in [-48.0, -52.6]:
+				B.box(Vector3(mx, 0.7, z), Vector3(ln, 1.4, 1.0), cliff, Vector3.ZERO, true)
+	if B.q > 0:
+		for x in [-25.0, -13.0, 13.0, 25.0]:
+			B.prop("sack_trench", Vector3(x, 1.4, -47.6), 0.0, 0.6, "none")
 	for x in [-8.0, 8.0]:
 		B.box(Vector3(x, 4.6, 41.3), Vector3(3.0, 1.2, 0.4), hull.darkened(0.2))
 	if B.q > 0:
@@ -883,6 +894,13 @@ func _christophsis_landmarks(rock: Color, cliff: Color) -> void:
 	B.decks.append(t + Vector3(3.5, 7, -3.5))
 	for x in [-4.0, 4.0]:
 		B.box(t + Vector3(x, 4.6, 6.6), Vector3(2.5, 1.2, 0.5), stone.darkened(0.2))   # parapet cover
+	# v1.4b: skybridge from the tower's tier 1 east to a second stilted tower (ramp down east)
+	B.box(Vector3(-40.5, 3.8, -52), Vector3(15.0, 0.4, 3.0), stone.darkened(0.05))
+	for sz in [-1.0, 1.0]:
+		B.box(Vector3(-40.5, 4.5, -52 + sz * 1.4), Vector3(15.0, 1.0, 0.15), Color(0.5, 0.8, 1.0))
+	B.cyl(Vector3(-40.5, 0, -52), 0.5, 0.5, 3.6, stone.darkened(0.15), true, 8)
+	B.decks.append(Vector3(-40.5, 4.0, -52))
+	B.platform(Vector3(-28, 0, -54), Vector3(10, 4, 10), stone, [2], rock, true)
 	for side in [-1.0, 1.0]:   # walled street: two long walls with doorways
 		for zz in [44.0, 58.0]:
 			B.box(Vector3(28 + side * 7.0, 1.6, zz), Vector3(1.0, 3.2, 9.0), stone, Vector3.ZERO, true)
