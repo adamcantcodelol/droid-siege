@@ -371,6 +371,68 @@ func building(c: Vector3, yaw: float, w: float, d: float, color: Color, accent: 
 	prop("crate", c + bs * Vector3(w / 2.0 - 1.0, 0, d / 2.0 - 1.2), yaw, 1.0, "box")
 
 
+## Multi-room interior: an nx-by-nz grid of rooms (cell metres square) under one roof. Every inner
+## wall has a doorway; outer walls alternate door/solid so there are several ways in. Collision is the
+## same on every quality; only the ceiling light panels are Medium/High.
+func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color, accent: Color) -> void:
+	var bs := Basis(Vector3.UP, yaw)
+	var h := 3.4
+	var t := 0.4
+	var dw := 2.6
+	var rot := Vector3(0, yaw, 0)
+	var W := nx * cell
+	var D := nz * cell
+	var put := func(local: Vector3, size: Vector3, col: Color) -> void:
+		box(c + bs * local, size, col, rot)
+	var seg := func(mid: Vector3, along_x: bool, length: float, door: bool, col: Color) -> void:
+		var ax := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+		var sz := func(l: float, hh: float) -> Vector3:
+			return Vector3(l, hh, t) if along_x else Vector3(t, hh, l)
+		if not door:
+			put.call(mid + Vector3(0, h / 2.0, 0), sz.call(length + t, h), col)
+			return
+		var half := (length - dw) / 2.0
+		for sgn in [-1.0, 1.0]:
+			put.call(mid + ax * sgn * (dw / 2.0 + half / 2.0) + Vector3(0, h / 2.0, 0), sz.call(half + t * 0.5, h), col)
+		put.call(mid + Vector3(0, (h + 2.7) / 2.0, 0), sz.call(dw, h - 2.7), col)
+	for j in nz + 1:
+		var z := -D / 2.0 + j * cell
+		for i in nx:
+			var outer := j == 0 or j == nz
+			seg.call(Vector3(-W / 2.0 + (i + 0.5) * cell, 0, z), true, cell, (not outer) or (i + j) % 2 == 0, color if outer else color.darkened(0.1))
+	for i in nx + 1:
+		var x := -W / 2.0 + i * cell
+		for j in nz:
+			var outer := i == 0 or i == nx
+			seg.call(Vector3(x, 0, -D / 2.0 + (j + 0.5) * cell), false, cell, (not outer) or (i + j) % 2 == 1, color if outer else color.darkened(0.1))
+	put.call(Vector3(0, h + 0.2, 0), Vector3(W + 0.6, 0.4, D + 0.6), color.darkened(0.25))
+	put.call(Vector3(0, h + 0.45, 0), Vector3(W * 0.6, 0.15, D * 0.6), accent)
+	for i in nx:
+		for j in nz:
+			var lc := Vector3(-W / 2.0 + (i + 0.5) * cell, 0, -D / 2.0 + (j + 0.5) * cell)
+			rooms.append(c + bs * lc)
+			var fl := MeshInstance3D.new()
+			var fm := BoxMesh.new()
+			fm.size = Vector3(cell - 0.5, 0.03, cell - 0.5)
+			fm.material = mat(color.darkened(0.45 if (i + j) % 2 == 0 else 0.55), 0.8)
+			fl.mesh = fm
+			fl.position = c + bs * (lc + Vector3(0, 0.015, 0))
+			fl.rotation = rot
+			deco.add_child(fl)
+			if q > 0:
+				var panel := MeshInstance3D.new()
+				var pm := BoxMesh.new()
+				pm.size = Vector3(1.4, 0.05, 1.4)
+				pm.material = mat(accent.lightened(0.4), 0.5, 1.5)
+				panel.mesh = pm
+				panel.position = c + bs * (lc + Vector3(0, h - 0.05, 0))
+				panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				deco.add_child(panel)
+			# cover in one corner per room (alternating), clear of the centred doorways
+			var cs := 1.0 if (i + j) % 2 == 0 else -1.0
+			prop("crate", c + bs * (lc + Vector3(cs * (cell / 2.0 - 1.1), 0, cell / 2.0 - 1.1)), yaw + 0.2, 1.1, "box")
+
+
 ## Animated lava (scrolling procedural shader, unshaded so it glows without lights). Burns troopers.
 static var _lava_shader: Shader
 

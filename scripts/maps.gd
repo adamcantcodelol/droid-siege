@@ -6,6 +6,7 @@ const POST_CLEAR := 13.0
 var B   # MapBuilder
 var M: Dictionary
 var r := RandomNumberGenerator.new()
+var rd := RandomNumberGenerator.new()   # visual-only dressing RNG: never shifts `r`, so collision matches on every quality
 var rain: Node3D = null
 var rooms_keep: Array = []     # building centres: scatter keeps props out of them
 
@@ -20,6 +21,7 @@ func build(builder, m: Dictionary) -> void:
 	B = builder
 	M = m
 	r.seed = 1337
+	rd.seed = 4242
 	B.environment(M)
 	B.boundary(95.0)
 	match String(M.get("layout", "geonosis")):
@@ -536,17 +538,33 @@ func _fits(p: Vector3, rad: float) -> bool:
 	for c in B.spawn_points:
 		if Vector2(p.x - c.x, p.z - c.z).length() < rad + 7.0:
 			return false
+	for c in B.decks:   # hills sit at y=0 so the body test below misses them; keep clear of every top
+		if Vector2(p.x - c.x, p.z - c.z).length() < rad + 8.0:
+			return false
 	for k in 9:
 		var a := TAU * float(k) / 8.0
 		var q: Vector3 = p + (Vector3(sin(a), 0, cos(a)) * (rad + 3.0) if k < 8 else Vector3.ZERO)
 		if B.in_lava(q):
 			return false
 	for b in B.parent.get_children():
-		if b is StaticBody3D and (b as Node3D).position.y > 0.05:
+		if b is StaticBody3D and (b as Node3D).position.y > -0.01:   # includes ground-based tree/rock cylinders
 			var bp: Vector3 = (b as Node3D).position
-			if Vector2(p.x - bp.x, p.z - bp.z).length() < rad + 2.5:
+			if Vector2(p.x - bp.x, p.z - bp.z).length() < rad + 2.5 + _footprint(b):
 				return false
 	return true
+
+
+## Rough horizontal radius of a static body (big temple/hangar boxes, not just their centre).
+func _footprint(b: Node) -> float:
+	for ch in b.get_children():
+		if ch is CollisionShape3D:
+			var sh: Shape3D = (ch as CollisionShape3D).shape
+			if sh is BoxShape3D:
+				var e: Vector3 = (sh as BoxShape3D).size * 0.5
+				return minf(e.x, e.z) if absf((b as Node3D).rotation.y) < 0.01 else Vector2(e.x, e.z).length() * 0.7
+			if sh is CylinderShape3D:
+				return (sh as CylinderShape3D).radius
+	return 0.0
 
 
 func _try_place(n: int, rmin: float, rmax: float, fn: Callable) -> int:
@@ -591,6 +609,31 @@ func _terrain(layout: String) -> void:
 		_umbara_landmarks(rock, cliff)
 	elif layout == "christophsis":
 		_christophsis_landmarks(rock, cliff)
+	var cx: Dictionary = {   # multi-room interior complexes: [cells x, cells z, wall colour, accent]
+		"geonosis": [3, 2, Color(0.72, 0.5, 0.32), Color(0.9, 0.6, 0.3)],
+		"mustafar": [3, 2, metal, Color(1.0, 0.45, 0.15)],
+		"kamino": [2, 3, Color(0.82, 0.86, 0.9), Color(0.4, 0.8, 1.0)],
+		"felucia": [2, 2, Color(0.45, 0.48, 0.4), Color(0.6, 0.9, 0.5)],
+		"umbara": [3, 2, Color(0.24, 0.22, 0.32), Color(0.6, 0.4, 1.0)],
+		"christophsis": [3, 3, Color(0.5, 0.58, 0.66), Color(0.5, 0.9, 1.1)],
+	}
+	if cx.has(layout):
+		var spec: Array = cx[layout]
+		var put_cx := func(p: Vector3, _rad: float) -> void:
+			B.complex(p, 0.0, spec[0], spec[1], 7.0, spec[2], spec[3])
+			rooms_keep.append(p)
+			terrain_pieces += 1
+		if _try_place(1, 14.0, 14.0, put_cx) == 0:
+			# crowded map: deterministic grid scan (doesn't touch `r`) for the first spot that fits
+			var done := false
+			for rad in [12.5, 11.0]:
+				for gx in range(-72, 73, 6):
+					for gz in range(-72, 73, 6):
+						if not done and _fits(Vector3(gx, 0, gz), rad):
+							put_cx.call(Vector3(gx, 0, gz), rad)
+							done = true
+			if not done:
+				push_warning("no room for %s interior complex" % layout)
 	match layout:
 		"kamino":
 			_try_place(3, 7.0, 10.0, plat_fn)       # stilted platforms
@@ -601,8 +644,7 @@ func _terrain(layout: String) -> void:
 			_try_place(2, 7.0, 9.0, plat_fn)
 			_try_place(4, 7.0, 11.0, hill_fn)
 		"felucia":
-			_try_place(5, 7.0, 12.0, hill_fn)
-			_try_place(1, 7.0, 9.0, plat_fn)
+			_try_place(5, 7.0, 12.0, hill_fn)   # hand-built aqueduct + lookout are the raised decks
 		"geonosis":
 			_try_place(4, 7.0, 10.0, hill_fn)       # hand-built landmarks carry the rest
 		_:
@@ -683,9 +725,9 @@ func _geonosis_landmarks(rock: Color, cliff: Color) -> void:
 		# Medium/High: banners, wreckage and spires around the set pieces (visual only)
 		for k in 6:
 			var a4 := TAU * float(k) / 6.0
-			B.prop("rock_formation", c + Vector3(sin(a4), 0, cos(a4)) * 22.0, a4, r.randf_range(6.0, 10.0), "none", Color(1.25, 0.82, 0.6))
+			B.prop("rock_formation", c + Vector3(sin(a4), 0, cos(a4)) * 22.0, a4, rd.randf_range(6.0, 10.0), "none", Color(1.25, 0.82, 0.6))
 		for p in [Vector3(-4, 0, 49), Vector3(15, 0, 55), Vector3(70, 0, -2), Vector3(-48, 0, -50)]:
-			B.prop("barrel", p, r.randf() * TAU, 1.1, "none", Color(1.0, 0.85, 0.75))
+			B.prop("barrel", p, rd.randf() * TAU, 1.1, "none", Color(1.0, 0.85, 0.75))
 		B.prop("gunship", Vector3(-30, 0, -40), 0.9, 2.6, "none", Color(0.95, 0.9, 0.85))   # second LAAT wreck
 
 
@@ -705,9 +747,9 @@ func _mustafar_landmarks(rock: Color, metal: Color) -> void:
 	B.box(Vector3(-62, 4.1, -66.7), Vector3(12.0, 1.2, 0.3), Color(0.85, 0.55, 0.15))
 	if B.q > 0:
 		for p in [Vector3(70, 0, 30), Vector3(40, 0, -40), Vector3(-80, 0, -40), Vector3(-30, 0, 60)]:
-			B.prop("container_structure", p, r.randf() * TAU, 3.5, "none", Color(0.7, 0.5, 0.4))
+			B.prop("container_structure", p, rd.randf() * TAU, 3.5, "none", Color(0.7, 0.5, 0.4))
 		for p in [Vector3(60, 0, -12), Vector3(-50, 0, -75), Vector3(20, 0, 60)]:
-			B.prop("pipes", p, r.randf() * TAU, 1.4, "none")
+			B.prop("pipes", p, rd.randf() * TAU, 1.4, "none")
 
 
 # ----------------------------------------------------------------------- v1.4 Kamino hand-built
@@ -743,7 +785,7 @@ func _felucia_landmarks(rock: Color, cliff: Color) -> void:
 	B.platform(Vector3(-20, 0, 50), Vector3(30, 3.5, 5), stone, [2, 3], rock, true)
 	for x in [-30.0, -20.0, -10.0]:   # broken parapet chunks = cover up top
 		B.box(Vector3(x, 4.1, 52.2), Vector3(3.0, 1.2, 0.5), stone.darkened(0.15))
-	var c := Vector3(-20, 0, -10)
+	var c := Vector3(-40, 0, -8)   # west of the centre pond
 	for side in [-1.0, 1.0]:
 		for x in [-6.0, 6.0]:   # north/south walls with a central gap
 			B.box(c + Vector3(x, 0.9, side * 9.0), Vector3(6.0, 1.8, 1.0), stone, Vector3.ZERO, true)
@@ -758,7 +800,7 @@ func _felucia_landmarks(rock: Color, cliff: Color) -> void:
 		B.prop("mushroom", fp + Vector3(6.5, 0, 3), 0.4, 11.0, "none", Color(1.1, 0.8, 1.2))
 		for k in 8:
 			var a := TAU * float(k) / 8.0
-			B.prop("mushroom", c + Vector3(sin(a), 0, cos(a)) * 15.0, a, r.randf_range(5.0, 9.0), "none", Color(1.0, 0.9, 1.1))
+			B.prop("mushroom", c + Vector3(sin(a), 0, cos(a)) * 15.0, a, rd.randf_range(5.0, 9.0), "none", Color(1.0, 0.9, 1.1))
 		for x in [-34.0, -6.0]:
 			B.prop("plant", Vector3(x, 3.5, 48), 0.0, 1.4, "none", Color(0.9, 1.1, 0.9))
 
@@ -787,7 +829,7 @@ func _umbara_landmarks(rock: Color, cliff: Color) -> void:
 		for z in [-6.0, 6.0]:
 			B.light(hc + Vector3(0, 6.2, z), Color(0.6, 0.4, 1.0), 0.9, 12.0)
 		for p in [Vector3(-80, 0, 30), Vector3(80, 0, 40), Vector3(-80, 0, -60)]:
-			B.prop("container_structure", p, r.randf() * TAU, 3.0, "none", Color(0.6, 0.5, 0.9))
+			B.prop("container_structure", p, rd.randf() * TAU, 3.0, "none", Color(0.6, 0.5, 0.9))
 
 
 # ----------------------------------------------------------------------- v1.4 Christophsis hand-built
@@ -807,4 +849,4 @@ func _christophsis_landmarks(rock: Color, cliff: Color) -> void:
 			B.box(Vector3(28 + side * 7.0, 1.6, zz), Vector3(1.0, 3.2, 9.0), stone, Vector3.ZERO, true)
 	if B.q > 0:
 		for p in [Vector3(-70, 0, -35), Vector3(-38, 0, -70), Vector3(15, 0, 51), Vector3(40, 0, 51)]:
-			B.prop("rock_formation", p, r.randf() * TAU, r.randf_range(4.0, 7.0), "none", Color(0.5, 0.9, 1.1))
+			B.prop("rock_formation", p, rd.randf() * TAU, rd.randf_range(4.0, 7.0), "none", Color(0.5, 0.9, 1.1))
