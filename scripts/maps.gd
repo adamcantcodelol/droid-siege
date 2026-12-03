@@ -637,7 +637,7 @@ func _terrain(layout: String) -> void:
 		"geonosis": [3, 2, Color(0.72, 0.5, 0.32), Color(0.9, 0.6, 0.3), 2],
 		"mustafar": [3, 2, metal, Color(1.0, 0.45, 0.15), 2],
 		"kamino": [2, 3, Color(0.82, 0.86, 0.9), Color(0.4, 0.8, 1.0), 2],
-		"felucia": [2, 2, Color(0.45, 0.48, 0.4), Color(0.6, 0.9, 0.5)],
+		"felucia": [2, 2, Color(0.45, 0.48, 0.4), Color(0.6, 0.9, 0.5), 2],
 		"umbara": [3, 2, Color(0.24, 0.22, 0.32), Color(0.6, 0.4, 1.0), 2],
 		"christophsis": [3, 3, Color(0.5, 0.58, 0.66), Color(0.5, 0.9, 1.1), 2],
 	}
@@ -855,6 +855,9 @@ func _felucia_landmarks(rock: Color, cliff: Color) -> void:
 		B.box(c + Vector3(side * 9.0, 0.6, 0), Vector3(1.0, 1.2, 14.0), stone.darkened(0.1), Vector3.ZERO, true)  # low side walls
 	B.box(c + Vector3(0, 0.5, 0), Vector3(3.0, 1.0, 3.0), stone.lightened(0.1), Vector3.ZERO, true)  # altar
 	rooms_keep.append(c)
+	B.platform(Vector3(-62, 0, -30), Vector3(10, 4, 10), stone.darkened(0.05), [0, 1], rock, true)   # west ruin dais
+	for x in [-66.0, -58.0]:
+		B.box(Vector3(x, 4.6, -30), Vector3(0.6, 1.2, 3.5), stone.darkened(0.2))
 	var fp := Vector3(40, 0, 40)   # east fungal lookout: stilted deck, ramps north/south
 	B.platform(fp, Vector3(10, 4, 10), stone.darkened(0.1), [0, 1], rock, true)
 	for x in [-3.5, 3.5]:
