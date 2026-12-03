@@ -634,6 +634,16 @@ func _terrain(layout: String) -> void:
 							done = true
 			if not done:
 				push_warning("no room for %s interior complex" % layout)
+		if layout in ["geonosis", "mustafar", "kamino"]:
+			# second, smaller 2x2 outpost on the far side (reverse deterministic scan)
+			var done2 := false
+			for gx in range(72, -73, -6):
+				for gz in range(72, -73, -6):
+					if not done2 and _fits(Vector3(gx, 0, gz), 10.5):
+						B.complex(Vector3(gx, 0, gz), PI / 2.0, 2, 2, 7.0, spec[2].darkened(0.08), spec[3])
+						rooms_keep.append(Vector3(gx, 0, gz))
+						terrain_pieces += 1
+						done2 = true
 	match layout:
 		"kamino":
 			_try_place(3, 7.0, 10.0, plat_fn)       # stilted platforms
