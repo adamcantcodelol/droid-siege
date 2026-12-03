@@ -2312,11 +2312,12 @@ func _bench() -> void:
 	if OS.get_environment("DS_ETYPE") != "" and not enemies.is_empty():
 		var e0 = enemies.values()[0]
 		e0.set_physics_process(false)
+		enemies.erase(e0.eid)   # no AI: hold still for the portrait
 		var c2 := Camera3D.new()
 		add_child(c2)
 		var f0: Vector3 = -e0.global_transform.basis.z
-		c2.global_position = e0.global_position - f0 * 4.0 + e0.global_transform.basis.x * 1.0 + Vector3(0, 1.4, 0)
-		c2.look_at(e0.global_position + Vector3(0, 1.2, 0))
+		c2.global_position = e0.global_position + f0 * 3.0 + e0.global_transform.basis.x * 0.8 + Vector3(0, 1.7, 0)
+		c2.look_at(e0.global_position + Vector3(0, 1.4, 0))
 		c2.current = true
 		await get_tree().create_timer(0.5).timeout
 	if OS.get_environment("DS_CAM") != "":
