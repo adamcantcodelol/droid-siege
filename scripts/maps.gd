@@ -775,6 +775,9 @@ func _umbara_landmarks(rock: Color, cliff: Color) -> void:
 	rooms_keep.append(hc)
 	for x in [-20.0, 20.0]:
 		B.box(Vector3(x, 0.7, 50), Vector3(12.0, 1.4, 1.6), cliff, Vector3.ZERO, true)
+	B.platform(Vector3(0, 0, 40), Vector3(24, 4, 3), hull, [2, 3], rock, true)   # runway gantry
+	for x in [-8.0, 8.0]:
+		B.box(Vector3(x, 4.6, 41.3), Vector3(3.0, 1.2, 0.4), hull.darkened(0.2))
 	if B.q > 0:
 		for z in [-6.0, 6.0]:
 			B.light(hc + Vector3(0, 6.2, z), Color(0.6, 0.4, 1.0), 0.9, 12.0)
