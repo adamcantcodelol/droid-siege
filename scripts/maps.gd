@@ -750,7 +750,12 @@ func _felucia_landmarks(rock: Color, cliff: Color) -> void:
 		B.box(c + Vector3(side * 9.0, 0.6, 0), Vector3(1.0, 1.2, 14.0), stone.darkened(0.1), Vector3.ZERO, true)  # low side walls
 	B.box(c + Vector3(0, 0.5, 0), Vector3(3.0, 1.0, 3.0), stone.lightened(0.1), Vector3.ZERO, true)  # altar
 	rooms_keep.append(c)
+	var fp := Vector3(40, 0, 40)   # east fungal lookout: stilted deck, ramps north/south
+	B.platform(fp, Vector3(10, 4, 10), stone.darkened(0.1), [0, 1], rock, true)
+	for x in [-3.5, 3.5]:
+		B.box(fp + Vector3(x, 4.6, 0), Vector3(0.5, 1.2, 4.0), stone.darkened(0.25))
 	if B.q > 0:
+		B.prop("mushroom", fp + Vector3(6.5, 0, 3), 0.4, 11.0, "none", Color(1.1, 0.8, 1.2))
 		for k in 8:
 			var a := TAU * float(k) / 8.0
 			B.prop("mushroom", c + Vector3(sin(a), 0, cos(a)) * 15.0, a, r.randf_range(5.0, 9.0), "none", Color(1.0, 0.9, 1.1))
