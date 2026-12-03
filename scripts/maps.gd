@@ -585,6 +585,12 @@ func _terrain(layout: String) -> void:
 		_mustafar_landmarks(rock, metal)
 	elif layout == "kamino":
 		_kamino_landmarks(metal)
+	elif layout == "felucia":
+		_felucia_landmarks(rock, cliff)
+	elif layout == "umbara":
+		_umbara_landmarks(rock, cliff)
+	elif layout == "christophsis":
+		_christophsis_landmarks(rock, cliff)
 	match layout:
 		"kamino":
 			_try_place(3, 7.0, 10.0, plat_fn)       # stilted platforms
@@ -592,8 +598,11 @@ func _terrain(layout: String) -> void:
 			_try_place(2, 7.0, 9.0, plat_fn)        # refinery decks
 			_try_place(3, 6.0, 9.0, hill_fn)        # basalt mounds
 		"christophsis", "umbara":
-			_try_place(3, 7.0, 9.0, plat_fn)
-			_try_place(6, 7.0, 11.0, hill_fn)
+			_try_place(2, 7.0, 9.0, plat_fn)
+			_try_place(4, 7.0, 11.0, hill_fn)
+		"felucia":
+			_try_place(5, 7.0, 12.0, hill_fn)
+			_try_place(1, 7.0, 9.0, plat_fn)
 		"geonosis":
 			_try_place(4, 7.0, 10.0, hill_fn)       # hand-built landmarks carry the rest
 		_:
@@ -724,3 +733,70 @@ func _kamino_landmarks(metal: Color) -> void:
 			B.prop("light_floor", p, 0.0, 0.6, "none")
 		B.prop("antenna", Vector3(-74, 4, 2), 0.0, 3.0, "none")
 		B.prop("antenna", Vector3(72, 6, 23), 0.0, 2.4, "none")
+
+
+# ----------------------------------------------------------------------- v1.4 Felucia hand-built
+## Jungle ruins: a raised aqueduct walkway on pillars (north-west lane, ramps at both ends) and a
+## sunken temple courtyard with gapped walls and a central altar. Medium/High: giant fungi ring.
+func _felucia_landmarks(rock: Color, cliff: Color) -> void:
+	var stone := Color(0.45, 0.48, 0.4)
+	B.platform(Vector3(-20, 0, 50), Vector3(30, 3.5, 5), stone, [2, 3], rock, true)
+	for x in [-30.0, -20.0, -10.0]:   # broken parapet chunks = cover up top
+		B.box(Vector3(x, 4.1, 52.2), Vector3(3.0, 1.2, 0.5), stone.darkened(0.15))
+	var c := Vector3(-20, 0, -10)
+	for side in [-1.0, 1.0]:
+		for x in [-6.0, 6.0]:   # north/south walls with a central gap
+			B.box(c + Vector3(x, 0.9, side * 9.0), Vector3(6.0, 1.8, 1.0), stone, Vector3.ZERO, true)
+		B.box(c + Vector3(side * 9.0, 0.6, 0), Vector3(1.0, 1.2, 14.0), stone.darkened(0.1), Vector3.ZERO, true)  # low side walls
+	B.box(c + Vector3(0, 0.5, 0), Vector3(3.0, 1.0, 3.0), stone.lightened(0.1), Vector3.ZERO, true)  # altar
+	rooms_keep.append(c)
+	if B.q > 0:
+		for k in 8:
+			var a := TAU * float(k) / 8.0
+			B.prop("mushroom", c + Vector3(sin(a), 0, cos(a)) * 15.0, a, r.randf_range(5.0, 9.0), "none", Color(1.0, 0.9, 1.1))
+		for x in [-34.0, -6.0]:
+			B.prop("plant", Vector3(x, 3.5, 48), 0.0, 1.4, "none", Color(0.9, 1.1, 0.9))
+
+
+# ----------------------------------------------------------------------- v1.4 Umbara hand-built
+## Airbase: a walk-in hangar on the west edge (open to the runway, roof reachable by a rear ramp)
+## and a fuel-depot berm line covering the LZ approach. Medium/High: hangar lights + fuel tanks.
+func _umbara_landmarks(rock: Color, cliff: Color) -> void:
+	var hull := Color(0.24, 0.22, 0.32)
+	var hc := Vector3(-62, 0, -10)
+	B.box(hc + Vector3(-8, 3.5, 0), Vector3(1.0, 7.0, 20.0), hull, Vector3.ZERO, true, true)       # back wall
+	for sz in [-1.0, 1.0]:
+		B.box(hc + Vector3(0, 3.5, sz * 10.0), Vector3(16.0, 7.0, 1.0), hull, Vector3.ZERO, true, true)  # side walls
+	B.box(hc + Vector3(0, 7.2, 0), Vector3(17.0, 0.4, 21.0), hull.darkened(0.15), Vector3.ZERO, true, true)  # roof
+	B.ramp(hc + Vector3(-20.5, 0, 0), hc + Vector3(-8.6, 7.4, 0), 4.0, rock)
+	B.decks.append(hc + Vector3(-4, 7.4, 0))
+	for p in [Vector3(-3, 0, -5), Vector3(-5, 0, 4), Vector3(2, 0, 6)]:
+		B.prop("crate", hc + p, 0.3, 1.3, "box")
+	rooms_keep.append(hc)
+	for x in [-20.0, 20.0]:
+		B.box(Vector3(x, 0.7, 50), Vector3(12.0, 1.4, 1.6), cliff, Vector3.ZERO, true)
+	if B.q > 0:
+		for z in [-6.0, 6.0]:
+			B.light(hc + Vector3(0, 6.2, z), Color(0.6, 0.4, 1.0), 0.9, 12.0)
+		for p in [Vector3(-80, 0, 30), Vector3(80, 0, 40), Vector3(-80, 0, -60)]:
+			B.prop("container_structure", p, r.randf() * TAU, 3.0, "none", Color(0.6, 0.5, 0.9))
+
+
+# ----------------------------------------------------------------------- v1.4 Christophsis hand-built
+## Crystal city: a two-tier ruined tower in the south-west (ramp to tier 1, stair-ramp to tier 2)
+## and a walled street near the LZ. Medium/High: glowing crystal clusters.
+func _christophsis_landmarks(rock: Color, cliff: Color) -> void:
+	var stone := Color(0.5, 0.58, 0.66)
+	var t := Vector3(-55, 0, -55)
+	B.platform(t, Vector3(14, 4, 14), stone, [0], rock)
+	B.box(t + Vector3(3.5, 5.5, -3.5), Vector3(6, 3, 6), stone.darkened(0.1), Vector3.ZERO, true, true)
+	B.ramp(t + Vector3(-5.2, 4, -3.5), t + Vector3(0.4, 7, -3.5), 2.8, rock)
+	B.decks.append(t + Vector3(3.5, 7, -3.5))
+	for x in [-4.0, 4.0]:
+		B.box(t + Vector3(x, 4.6, 6.6), Vector3(2.5, 1.2, 0.5), stone.darkened(0.2))   # parapet cover
+	for side in [-1.0, 1.0]:   # walled street: two long walls with doorways
+		for zz in [44.0, 58.0]:
+			B.box(Vector3(28 + side * 7.0, 1.6, zz), Vector3(1.0, 3.2, 9.0), stone, Vector3.ZERO, true)
+	if B.q > 0:
+		for p in [Vector3(-70, 0, -35), Vector3(-38, 0, -70), Vector3(15, 0, 51), Vector3(40, 0, 51)]:
+			B.prop("rock_formation", p, r.randf() * TAU, r.randf_range(4.0, 7.0), "none", Color(0.5, 0.9, 1.1))
