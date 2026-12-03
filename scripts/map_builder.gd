@@ -507,6 +507,8 @@ func lava_geyser(pos: Vector3, phase: float) -> void:
 
 ## True if a ground position is in burning lava (not on a bridge).
 func in_lava(p: Vector3) -> bool:
+	if p.y > 1.5:
+		return false   # v1.4: up on a deck/catwalk above the lava
 	var q := Vector2(p.x, p.z)
 	for r in safe_rects:
 		if r.has_point(q):

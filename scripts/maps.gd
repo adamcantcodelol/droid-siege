@@ -581,12 +581,14 @@ func _terrain(layout: String) -> void:
 		terrain_pieces += 1
 	if layout == "geonosis":
 		_geonosis_landmarks(rock, cliff)
+	elif layout == "mustafar":
+		_mustafar_landmarks(rock, metal)
 	match layout:
 		"kamino":
 			_try_place(5, 7.0, 10.0, plat_fn)       # stilted platforms
 		"mustafar":
-			_try_place(4, 7.0, 9.0, plat_fn)        # refinery decks
-			_try_place(4, 6.0, 9.0, hill_fn)        # basalt mounds
+			_try_place(2, 7.0, 9.0, plat_fn)        # refinery decks
+			_try_place(3, 6.0, 9.0, hill_fn)        # basalt mounds
 		"christophsis", "umbara":
 			_try_place(3, 7.0, 9.0, plat_fn)
 			_try_place(6, 7.0, 11.0, hill_fn)
@@ -674,3 +676,24 @@ func _geonosis_landmarks(rock: Color, cliff: Color) -> void:
 		for p in [Vector3(-4, 0, 49), Vector3(15, 0, 55), Vector3(70, 0, -2), Vector3(-48, 0, -50)]:
 			B.prop("barrel", p, r.randf() * TAU, 1.1, "none", Color(1.0, 0.85, 0.75))
 		B.prop("gunship", Vector3(-30, 0, -40), 0.9, 2.6, "none", Color(0.95, 0.9, 0.85))   # second LAAT wreck
+
+
+# ----------------------------------------------------------------------- v1.4 Mustafar hand-built
+## Refinery set pieces: a stilted processing deck straddling the main lava river (walk over the lava,
+## fight under the gantry), a catwalk overlook above the west lava channel, and on Medium/High
+## extra refinery machinery around them.
+func _mustafar_landmarks(rock: Color, metal: Color) -> void:
+	var steel := Color(0.3, 0.27, 0.26)
+	B.platform(Vector3(52, 0, 5), Vector3(14, 4, 22), steel, [0, 1], Color(0.36, 0.3, 0.27), true)
+	for sx in [-1.0, 1.0]:   # railings + low cover walls on the deck
+		B.box(Vector3(52 + sx * 6.6, 4.6, 5), Vector3(0.3, 1.2, 14.0), Color(0.85, 0.55, 0.15))
+	B.box(Vector3(52, 4.75, -1), Vector3(4.0, 1.5, 1.2), steel.darkened(0.2))
+	B.prop("pipes", Vector3(49, 4, -2), 0.0, 1.0, "box")
+	B.prop("antenna", Vector3(56, 4, 12), 0.0, 2.2, "none")
+	B.platform(Vector3(-62, 0, -62), Vector3(12, 3.5, 10), steel, [2, 3], Color(0.36, 0.3, 0.27), true)
+	B.box(Vector3(-62, 4.1, -66.7), Vector3(12.0, 1.2, 0.3), Color(0.85, 0.55, 0.15))
+	if B.q > 0:
+		for p in [Vector3(70, 0, 30), Vector3(40, 0, -40), Vector3(-80, 0, -40), Vector3(-30, 0, 60)]:
+			B.prop("container_structure", p, r.randf() * TAU, 3.5, "none", Color(0.7, 0.5, 0.4))
+		for p in [Vector3(60, 0, -12), Vector3(-50, 0, -75), Vector3(20, 0, 60)]:
+			B.prop("pipes", p, r.randf() * TAU, 1.4, "none")

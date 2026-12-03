@@ -2184,6 +2184,8 @@ func _test_mapcheck() -> void:
 		starts["deck%d" % i] = builder.decks[i]
 	if builder.decks.size() < 4:
 		fails.append("only %d terrain pieces" % builder.decks.size())
+	if M.get("layout", "") == "mustafar" and (builder.in_lava(Vector3(52, 4, 5)) or not builder.in_lava(Vector3(52, 0, 5))):
+		fails.append("lava under/over the refinery deck wrong")
 	for key in starts:
 		var p: Vector3 = starts[key]
 		q.transform = Transform3D(Basis(), p + Vector3(0, 1.0, 0))
