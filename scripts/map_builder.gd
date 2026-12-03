@@ -390,7 +390,13 @@ func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color
 		var sz := func(l: float, hh: float) -> Vector3:
 			return Vector3(l, hh, t) if along_x else Vector3(t, hh, l)
 		if not door:
-			put.call(mid + Vector3(0, h / 2.0, 0), sz.call(length + t, h), col)
+			# solid outer stretch gets a firing window (sill 1.1 m, top 2.2 m, 1.8 m wide)
+			var ww := 1.8
+			var side := (length - ww) / 2.0
+			for sgn in [-1.0, 1.0]:
+				put.call(mid + ax * sgn * (ww / 2.0 + side / 2.0) + Vector3(0, h / 2.0, 0), sz.call(side + t * 0.5, h), col)
+			put.call(mid + Vector3(0, 0.55, 0), sz.call(ww, 1.1), col)
+			put.call(mid + Vector3(0, (h + 2.2) / 2.0, 0), sz.call(ww, h - 2.2), col)
 			return
 		var half := (length - dw) / 2.0
 		for sgn in [-1.0, 1.0]:
