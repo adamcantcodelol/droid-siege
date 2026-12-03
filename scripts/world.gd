@@ -2227,6 +2227,13 @@ func _test_mapcheck() -> void:
 		print("[test] geyser: hp %.1f -> %.1f, column visible=%s" % [hp0, lp.health, g0["col"].visible])
 		if not (lp.health < hp0 and g0["col"].visible):
 			fails.append("geyser did not erupt/burn")
+	var col_n := 0
+	var col_sum := Vector3.ZERO
+	for b in builder.parent.get_children():
+		if b is StaticBody3D:
+			col_n += 1
+			col_sum += (b as Node3D).position
+	print("[test] collision fingerprint q=%d: %d bodies, sum=(%.2f, %.2f, %.2f)" % [builder.q, col_n, col_sum.x, col_sum.y, col_sum.z])
 	print("[test] mapcheck %s: nav polys=%d, %d start points (%d rooms), %d multimesh batches, %d prop tris, lava=%d, decks=%d, fails=%s" % [M["name"], nav_polys, starts.size(), builder.rooms.size(), mm, tris, builder.lava_rects.size(), builder.decks.size(), fails])
 	Game.finish_test(nav_polys > 100 and fails.is_empty() and builder.rooms.size() >= 4, "MAPCHECK %s" % M["name"])
 

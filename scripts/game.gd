@@ -221,6 +221,8 @@ const QUALITY_NAMES := ["Low", "Medium", "High"]
 ## Effective graphics quality: saved choice, or auto (Low on web / integrated GPUs, High on discrete).
 func quality() -> int:
 	var q := int(save.get("quality", -1))
+	if OS.get_environment("DS_QUALITY") != "":   # tests: force a preset (collision-parity check)
+		q = int(OS.get_environment("DS_QUALITY"))
 	if q >= 0:
 		return clampi(q, 0, 2)
 	if OS.has_feature("web"):
