@@ -755,6 +755,13 @@ func _mustafar_landmarks(rock: Color, metal: Color) -> void:
 	B.prop("antenna", Vector3(56, 4, 12), 0.0, 2.2, "none")
 	B.platform(Vector3(-62, 0, -62), Vector3(12, 3.5, 10), steel, [2, 3], Color(0.36, 0.3, 0.27), true)
 	B.box(Vector3(-62, 4.1, -66.7), Vector3(12.0, 1.2, 0.3), Color(0.85, 0.55, 0.15))
+	# v1.4b: pipeline gantry over the main lava river (x=12), ramps north/south, rails off-centre
+	B.platform(Vector3(12, 0, 5), Vector3(5, 4, 18), steel, [0, 1], Color(0.36, 0.3, 0.27), true)
+	for sx in [-1.0, 1.0]:
+		B.box(Vector3(12 + sx * 2.3, 4.6, 5), Vector3(0.25, 1.2, 10.0), Color(0.85, 0.55, 0.15))
+	if B.q > 0:
+		B.light(Vector3(12, 6.5, 5), Color(1.0, 0.5, 0.2), 1.2, 14.0)
+		B.prop("pipes", Vector3(15.2, 0, -3), 0.0, 1.6, "none")
 	if B.q > 0:
 		for p in [Vector3(70, 0, 30), Vector3(40, 0, -40), Vector3(-80, 0, -40), Vector3(-30, 0, 60)]:
 			B.prop("container_structure", p, rd.randf() * TAU, 3.5, "none", Color(0.7, 0.5, 0.4))
@@ -780,6 +787,18 @@ func _kamino_landmarks(metal: Color) -> void:
 	B.decks.append(Vector3(68, 6, 21))
 	for x in [-18.0, 18.0]:
 		B.box(Vector3(x, 0.8, 52), Vector3(10.0, 1.6, 1.0), metal)   # storm barriers
+	# v1.4b: skybridge from the west pad's east edge to a stilted relay tower (ramp down east)
+	B.box(Vector3(-45.5, 3.8, 10), Vector3(23.0, 0.4, 3.0), white.darkened(0.05))
+	for sz in [-1.0, 1.0]:
+		B.box(Vector3(-45.5, 4.5, 10 + sz * 1.4), Vector3(23.0, 1.0, 0.15), Color(0.6, 0.62, 0.66))
+	for x in [-51.0, -40.0]:
+		B.cyl(Vector3(x, 0, 10), 0.5, 0.5, 3.6, white.darkened(0.15), true, 8)
+	B.decks.append(Vector3(-45.5, 4.0, 10))
+	B.platform(Vector3(-30, 0, 10), Vector3(8, 4, 8), white, [2], Color(0.6, 0.62, 0.66), true)
+	if B.q > 0:
+		B.prop("antenna", Vector3(-27.5, 4, 12.5), 0.0, 3.0, "none")
+		for x in [-52.0, -39.0]:
+			B.prop("light_floor", Vector3(x, 4.0, 10), 0.0, 0.5, "none")
 	if B.q > 0:
 		for p in [Vector3(-58, 4, 2), Vector3(-74, 4, 18), Vector3(62, 3, 8), Vector3(74, 3, 22)]:
 			B.prop("light_floor", p, 0.0, 0.6, "none")
