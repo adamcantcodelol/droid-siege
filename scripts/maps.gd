@@ -583,9 +583,11 @@ func _terrain(layout: String) -> void:
 		_geonosis_landmarks(rock, cliff)
 	elif layout == "mustafar":
 		_mustafar_landmarks(rock, metal)
+	elif layout == "kamino":
+		_kamino_landmarks(metal)
 	match layout:
 		"kamino":
-			_try_place(5, 7.0, 10.0, plat_fn)       # stilted platforms
+			_try_place(3, 7.0, 10.0, plat_fn)       # stilted platforms
 		"mustafar":
 			_try_place(2, 7.0, 9.0, plat_fn)        # refinery decks
 			_try_place(3, 6.0, 9.0, hill_fn)        # basalt mounds
@@ -697,3 +699,28 @@ func _mustafar_landmarks(rock: Color, metal: Color) -> void:
 			B.prop("container_structure", p, r.randf() * TAU, 3.5, "none", Color(0.7, 0.5, 0.4))
 		for p in [Vector3(60, 0, -12), Vector3(-50, 0, -75), Vector3(20, 0, 60)]:
 			B.prop("pipes", p, r.randf() * TAU, 1.4, "none")
+
+
+# ----------------------------------------------------------------------- v1.4 Kamino hand-built
+## Tipoca set pieces: a big raised gunship landing pad on stilts (west), a two-tier observation
+## deck (east) whose upper tier is reached from the lower one, and storm barriers on the LZ
+## approach. Medium/High add deck lights and antennas.
+func _kamino_landmarks(metal: Color) -> void:
+	var white := Color(0.78, 0.8, 0.84)
+	B.platform(Vector3(-66, 0, 10), Vector3(18, 4, 18), white, [0, 1], Color(0.6, 0.62, 0.66), true)
+	B.disc(Vector3(-66, 4.02, 10), 6.0, Color(0.35, 0.6, 0.9), 0.6)
+	for k in 4:   # crate cover on the pad, off the centre spot
+		var a := TAU * float(k) / 4.0 + 0.78
+		B.prop("crate", Vector3(-66, 4, 10) + Vector3(sin(a), 0, cos(a)) * 6.5, a, 1.3, "box")
+	# east: lower deck (ramps N/S) with a smaller upper tier on top (ramp from the lower deck)
+	B.platform(Vector3(68, 0, 15), Vector3(14, 3, 20), white, [0, 1], Color(0.6, 0.62, 0.66), true)
+	B.box(Vector3(68, 4.5, 21), Vector3(8, 3, 6), white.darkened(0.1), Vector3.ZERO, true, true)
+	B.ramp(Vector3(65.5, 3, 10.5), Vector3(65.5, 6, 18.3), 3.0, Color(0.6, 0.62, 0.66))
+	B.decks.append(Vector3(68, 6, 21))
+	for x in [-18.0, 18.0]:
+		B.box(Vector3(x, 0.8, 52), Vector3(10.0, 1.6, 1.0), metal)   # storm barriers
+	if B.q > 0:
+		for p in [Vector3(-58, 4, 2), Vector3(-74, 4, 18), Vector3(62, 3, 8), Vector3(74, 3, 22)]:
+			B.prop("light_floor", p, 0.0, 0.6, "none")
+		B.prop("antenna", Vector3(-74, 4, 2), 0.0, 3.0, "none")
+		B.prop("antenna", Vector3(72, 6, 23), 0.0, 2.4, "none")
