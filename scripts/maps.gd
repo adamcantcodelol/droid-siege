@@ -931,6 +931,12 @@ func _christophsis_landmarks(rock: Color, cliff: Color) -> void:
 	for side in [-1.0, 1.0]:   # walled street: two long walls with doorways
 		for zz in [44.0, 58.0]:
 			B.box(Vector3(28 + side * 7.0, 1.6, zz), Vector3(1.0, 3.2, 9.0), stone, Vector3.ZERO, true)
+	# v1.4b: roof the street into a covered arcade (open ends + side doorways)
+	B.box(Vector3(28, 3.4, 51), Vector3(15.0, 0.4, 24.0), stone.darkened(0.2), Vector3.ZERO, true)
+	B.rooms.append(Vector3(28, 0, 51))
+	if B.q > 0:
+		for zz in [44.0, 51.0, 58.0]:
+			B.prop("light_floor", Vector3(28, 3.0, zz), 0.0, 0.3, "none")
 	if B.q > 0:
 		for p in [Vector3(-70, 0, -35), Vector3(-38, 0, -70), Vector3(15, 0, 51), Vector3(40, 0, 51)]:
 			B.prop("rock_formation", p, rd.randf() * TAU, rd.randf_range(4.0, 7.0), "none", Color(0.5, 0.9, 1.1))
