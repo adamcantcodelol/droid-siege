@@ -450,6 +450,9 @@ func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color
 	var D := nz * cell
 	var put := func(local: Vector3, size: Vector3, col: Color) -> void:
 		box(c + bs * local, size, col, rot)
+	# Anchor body for visual-only furniture trim: a child mesh of a StaticBody gets merged by
+	# merge_static (per material/chunk), so the trim adds almost no draw calls and no collision.
+	var anchor: StaticBody3D = null
 	var seg := func(mid: Vector3, along_x: bool, length: float, door: bool, col: Color) -> void:
 		var ax := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
 		var sz := func(l: float, hh: float) -> Vector3:
@@ -494,11 +497,11 @@ func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color
 			var sz1 := D / 2.0 + 0.3
 			var sy := y + h + 0.2
 			for r in [[sx0, hx0, sz0, sz1], [hx1, sx1, sz0, sz1], [hx0, hx1, sz0, hz0], [hx0, hx1, hz1, sz1]]:
-				put.call(Vector3((r[0] + r[1]) / 2.0, sy, (r[2] + r[3]) / 2.0), Vector3(r[1] - r[0], 0.4, r[3] - r[2]), slab_col)
+				anchor = box(c + bs * Vector3((r[0] + r[1]) / 2.0, sy, (r[2] + r[3]) / 2.0), Vector3(r[1] - r[0], 0.4, r[3] - r[2]), slab_col, rot)
 			var sa := Vector3(l0.x + 2.35, 0, l0.z - 2.6)
 			stairs(c + bs * sa, c + bs * (sa + Vector3(0, fh, 5.85)), 2.0, "STAIRS UP", false, 0.3)
 		else:
-			put.call(Vector3(0, y + h + 0.2, 0), Vector3(W + 0.6, 0.4, D + 0.6), slab_col)
+			anchor = box(c + bs * Vector3(0, y + h + 0.2, 0), Vector3(W + 0.6, 0.4, D + 0.6), slab_col, rot)
 		for i in nx:
 			for j in nz:
 				var lc := Vector3(-W / 2.0 + (i + 0.5) * cell, y, -D / 2.0 + (j + 0.5) * cell)
@@ -525,23 +528,52 @@ func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color
 				# furniture: four room themes (barracks / mess / armory / command), all solid boxes in the
 				# corners so doorways and room centres stay clear; the stairwell cell skips its right side
 				var cs := 1.0 if (i + j) % 2 == 0 else -1.0
-				var wood := Color(0.42, 0.3, 0.2)
-				var steel := Color(0.3, 0.32, 0.36)
-				var cloth := accent.darkened(0.45)
+				# lighter, coloured materials + bright trim on every quality (visual-only trim, merged per
+				# material/chunk, so Low cost stays tiny); collision is unchanged (trim has none)
+				var wood := Color(0.8, 0.64, 0.4)
+				var steel := Color(0.7, 0.74, 0.8)
+				# fixed cool blue-grey frame + teal / red cloth: contrasts with every map's wall colour
+				var frame := Color(0.42, 0.56, 0.7)
+				var cloth := Color(0.2, 0.62, 0.6)
+				var blanket := Color(0.82, 0.3, 0.26)
+				var sheet := Color(0.92, 0.9, 0.84)
+				var trim := accent.lightened(0.35)
 				var items := []   # [local offset, size, colour, side (-1 left / +1 right)]
+				var deco_items := []   # [local offset, size, colour, side] visual only
 				match (i + 2 * j + f) % 4:
-					0:   # barracks: two bunks
-						items = [[Vector3(-2.3, 0.8, -2.7), Vector3(1.8, 1.6, 0.9), cloth, -1], [Vector3(2.3, 0.8, -2.7), Vector3(1.8, 1.6, 0.9), cloth, 1], [Vector3(-2.3, 1.7, -2.7), Vector3(1.8, 0.15, 0.9), wood, -1]]
-					1:   # mess: table + stools, shelving
-						items = [[Vector3(-2.3, 0.45, -2.5), Vector3(1.6, 0.9, 0.9), wood, -1], [Vector3(-2.3, 0.25, -1.4), Vector3(0.5, 0.5, 0.5), steel, -1], [Vector3(-1.5, 0.25, -1.4), Vector3(0.5, 0.5, 0.5), steel, -1], [Vector3(2.3, 1.0, -3.0), Vector3(1.6, 2.0, 0.5), steel, 1]]
-					2:   # armory: weapon rack, stacked crates
-						items = [[Vector3(-2.3, 0.7, -3.0), Vector3(1.8, 1.4, 0.5), steel, -1], [Vector3(2.6, 0.5, -2.7), Vector3(1.0, 1.0, 1.0), wood, 1], [Vector3(2.6, 1.4, -2.7), Vector3(0.8, 0.8, 0.8), wood.lightened(0.15), 1]]
-					_:   # command: comm station + lockers
-						items = [[Vector3(-2.3, 0.5, -2.8), Vector3(1.6, 1.0, 0.7), steel, -1], [Vector3(2.3, 1.0, -3.0), Vector3(1.8, 2.0, 0.5), cloth.lightened(0.1), 1], [Vector3(-2.3, 0.45, -1.7), Vector3(0.6, 0.9, 0.6), steel, -1]]
+					0:   # barracks: two bunks (old top board kept as a solid item) with light sheets and a blanket band
+						items = [[Vector3(-2.3, 0.8, -2.7), Vector3(1.8, 1.6, 0.9), frame, -1], [Vector3(2.3, 0.8, -2.7), Vector3(1.8, 1.6, 0.9), frame, 1], [Vector3(-2.3, 1.7, -2.7), Vector3(1.8, 0.15, 0.9), sheet, -1]]
+						for bx in [-2.3, 2.3]:
+							var sd := -1 if bx < 0 else 1
+							deco_items.append([Vector3(bx + 0.4, 1.84, -2.7), Vector3(1.0, 0.12, 0.96), blanket, sd])
+							deco_items.append([Vector3(bx - 0.6, 1.84, -2.7), Vector3(0.45, 0.12, 0.6), Color(0.98, 0.98, 0.96), sd])
+						deco_items.append([Vector3(2.3, 1.7, -2.7), Vector3(1.84, 0.15, 0.94), sheet, 1])
+						for bx in [-2.3, 2.3]:
+							deco_items.append([Vector3(bx, 0.85, -2.23), Vector3(1.6, 0.9, 0.04), blanket if bx < 0 else cloth, -1 if bx < 0 else 1])
+					1:   # mess: wood table with light top, coloured stools, steel shelving with trim
+						items = [[Vector3(-2.3, 0.45, -2.5), Vector3(1.6, 0.9, 0.9), wood, -1], [Vector3(-2.3, 0.25, -1.4), Vector3(0.5, 0.5, 0.5), cloth, -1], [Vector3(-1.5, 0.25, -1.4), Vector3(0.5, 0.5, 0.5), cloth, -1], [Vector3(2.3, 1.0, -3.0), Vector3(1.6, 2.0, 0.5), steel, 1]]
+						deco_items = [[Vector3(-2.3, 0.92, -2.5), Vector3(1.66, 0.06, 0.96), sheet, -1], [Vector3(2.3, 1.15, -2.73), Vector3(1.5, 0.08, 0.04), trim, 1], [Vector3(2.3, 1.65, -2.73), Vector3(1.5, 0.08, 0.04), trim, 1]]
+					2:   # armory: steel weapon rack with accent edge, stacked crates with bright bands
+						items = [[Vector3(-2.3, 0.7, -3.0), Vector3(1.8, 1.4, 0.5), steel, -1], [Vector3(2.6, 0.5, -2.7), Vector3(1.0, 1.0, 1.0), wood, 1], [Vector3(2.6, 1.4, -2.7), Vector3(0.8, 0.8, 0.8), wood.lightened(0.2), 1]]
+						deco_items = [[Vector3(-2.3, 1.43, -3.0), Vector3(1.84, 0.08, 0.54), trim, -1], [Vector3(-2.3, 0.95, -2.73), Vector3(1.5, 0.1, 0.04), Color(0.12, 0.12, 0.14), -1], [Vector3(2.6, 0.55, -2.7), Vector3(1.03, 0.16, 1.03), trim, 1], [Vector3(2.6, 1.42, -2.7), Vector3(0.83, 0.12, 0.83), trim, 1]]
+					_:   # command: steel comm station with light top, coloured lockers with light trim
+						items = [[Vector3(-2.3, 0.5, -2.8), Vector3(1.6, 1.0, 0.7), steel, -1], [Vector3(2.3, 1.0, -3.0), Vector3(1.8, 2.0, 0.5), cloth.darkened(0.1), 1], [Vector3(-2.3, 0.45, -1.7), Vector3(0.6, 0.9, 0.6), wood, -1]]
+						deco_items = [[Vector3(-2.3, 1.02, -2.8), Vector3(1.66, 0.06, 0.76), sheet, -1], [Vector3(2.3, 1.0, -2.73), Vector3(0.05, 1.8, 0.04), sheet, 1], [Vector3(2.3, 1.9, -2.73), Vector3(1.7, 0.08, 0.04), trim, 1]]
 				for it in items:
 					if stair_cell and int(it[3]) > 0:
 						continue
 					put.call(lc + (it[0] as Vector3), it[1], it[2])
+				for it in deco_items:
+					if stair_cell and int(it[3]) > 0:
+						continue
+					var dm := MeshInstance3D.new()
+					var dbm := BoxMesh.new()
+					dbm.size = it[1]
+					dbm.material = mat(it[2], 0.8)
+					dm.mesh = dbm
+					dm.transform = anchor.transform.affine_inverse() * Transform3D(bs, c + bs * (lc + (it[0] as Vector3)))
+					dm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					anchor.add_child(dm)
 				if (i + 2 * j + f) % 4 == 3 and q > 0:   # Medium/High: glowing comm screen above the station
 					var scr := MeshInstance3D.new()
 					var scm := BoxMesh.new()
