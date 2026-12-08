@@ -816,7 +816,7 @@ func _kamino_landmarks(metal: Color) -> void:
 	# east: lower deck (ramps N/S) with a smaller upper tier on top (ramp from the lower deck)
 	B.platform(Vector3(68, 0, 15), Vector3(14, 3, 20), white, [0, 1], Color(0.6, 0.62, 0.66), true)
 	B.box(Vector3(68, 4.5, 21), Vector3(8, 3, 6), white.darkened(0.1), Vector3.ZERO, true, true)
-	B.ramp(Vector3(65.5, 3, 10.5), Vector3(65.5, 6, 18.3), 3.0, Color(0.6, 0.62, 0.66))
+	B.stairs(Vector3(65.5, 3, 10.5), Vector3(65.5, 6, 18.3), 3.0, "STAIRS UP")
 	B.decks.append(Vector3(68, 6, 21))
 	for x in [-18.0, 18.0]:
 		B.box(Vector3(x, 0.8, 52), Vector3(10.0, 1.6, 1.0), metal)   # storm barriers
@@ -880,7 +880,7 @@ func _umbara_landmarks(rock: Color, cliff: Color) -> void:
 	for sz in [-1.0, 1.0]:
 		B.box(hc + Vector3(0, 3.5, sz * 10.0), Vector3(16.0, 7.0, 1.0), hull, Vector3.ZERO, true, true)  # side walls
 	B.box(hc + Vector3(0, 7.2, 0), Vector3(17.0, 0.4, 21.0), hull.darkened(0.15), Vector3.ZERO, true, true)  # roof
-	B.ramp(hc + Vector3(-20.5, 0, 0), hc + Vector3(-8.6, 7.4, 0), 4.0, rock)
+	B.stairs(hc + Vector3(-20.5, 0, 0), hc + Vector3(-8.6, 7.4, 0), 4.0, "STAIRS UP: ROOF")
 	B.decks.append(hc + Vector3(-4, 7.4, 0))
 	for p in [Vector3(-3, 0, -5), Vector3(-5, 0, 4), Vector3(2, 0, 6)]:
 		B.prop("crate", hc + p, 0.3, 1.3, "box")
@@ -917,7 +917,7 @@ func _christophsis_landmarks(rock: Color, cliff: Color) -> void:
 	var t := Vector3(-55, 0, -55)
 	B.platform(t, Vector3(14, 4, 14), stone, [0], rock)
 	B.box(t + Vector3(3.5, 5.5, -3.5), Vector3(6, 3, 6), stone.darkened(0.1), Vector3.ZERO, true, true)
-	B.ramp(t + Vector3(-5.2, 4, -3.5), t + Vector3(0.4, 7, -3.5), 2.8, rock)
+	B.stairs(t + Vector3(-5.2, 4, -3.5), t + Vector3(0.4, 7, -3.5), 3.4, "STAIRS UP", false)
 	B.decks.append(t + Vector3(3.5, 7, -3.5))
 	for x in [-4.0, 4.0]:
 		B.box(t + Vector3(x, 4.6, 6.6), Vector3(2.5, 1.2, 0.5), stone.darkened(0.2))   # parapet cover

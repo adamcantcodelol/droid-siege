@@ -2235,7 +2235,7 @@ func _test_mapcheck() -> void:
 		var fa: Vector3 = builder.stairs_list[si][0]
 		var fb: Vector3 = builder.stairs_list[si][1]
 		var dir := Vector3(fb.x - fa.x, 0, fb.z - fa.z).normalized()
-		sp.global_position = fa - dir * 1.2 + Vector3(0, 0.3, 0)
+		sp.global_position = fa - dir * float(builder.stairs_list[si][2]) + Vector3(0, 0.3, 0)
 		sp.velocity = Vector3.ZERO
 		sp.rotation.y = atan2(-dir.x, -dir.z)
 		await get_tree().physics_frame
@@ -2245,11 +2245,13 @@ func _test_mapcheck() -> void:
 			await get_tree().physics_frame
 			sp.rotation.y = atan2(-dir.x, -dir.z)
 			top_y = maxf(top_y, sp.global_position.y)
+			if OS.get_environment("DS_DEBUG_STAIRS") != "" and f % 30 == 0:
+				print("[dbg] stairs%d f=%d pos=%s vel=%s floor=%s" % [si, f, sp.global_position, sp.velocity, sp.is_on_floor()])
 			if top_y >= fb.y - 0.35:
 				break
 		Input.action_release("move_forward")
 		if top_y < fb.y - 0.35:
-			fails.append("stairs%d not climbable (reached y=%.1f of %.1f from %s)" % [si, top_y, fb.y, fa])
+			fails.append("stairs%d not climbable (reached y=%.1f of %.1f from %s, stuck at %s)" % [si, top_y, fb.y, fa, sp.global_position])
 	print("[test] stairs climbed: %d %s" % [builder.stairs_list.size(), builder.stairs_list])
 	sp.god = false
 	if not builder.geysers.is_empty():

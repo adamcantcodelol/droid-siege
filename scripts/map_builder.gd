@@ -138,7 +138,7 @@ func ramp(a: Vector3, b: Vector3, width: float, color: Color) -> void:
 ## Staircase from a (foot) to b (top): smooth ramp collision underneath (walks like a ramp, no
 ## step snagging), bright yellow step treads + handrails merged into ONE mesh (1 draw call), solid
 ## rails on both sides, and an optional floating sign at the foot. Same on every quality.
-func stairs(a: Vector3, b: Vector3, width: float, label := "") -> void:
+func stairs(a: Vector3, b: Vector3, width: float, label := "", rails := true, test_back := 1.2) -> void:
 	ramp(a, b, width, STAIR_COL.darkened(0.55))
 	var flat := Vector2(b.x - a.x, b.z - a.z)
 	var run := flat.length()
@@ -158,10 +158,11 @@ func stairs(a: Vector3, b: Vector3, width: float, label := "") -> void:
 		st.append_from(step, 0, Transform3D(yb, p + Vector3(0, sh * 0.25 - (sh + 0.06) / 2.0, 0)))
 	var bar := BoxMesh.new()
 	bar.size = Vector3(0.09, 0.09, length)
+	var rail_sides := [-1.0, 1.0] if rails else []
 	var post := BoxMesh.new()
 	post.size = Vector3(0.07, 0.95, 0.07)
 	var mid := (a + b) / 2.0
-	for sx in [-1.0, 1.0]:
+	for sx in rail_sides:
 		var side := sb * Vector3(sx * (width / 2.0 - 0.05), 0, 0)
 		st.append_from(bar, 0, Transform3D(sb, mid + side + sb * Vector3(0, 0.95, 0)))
 		for t in [0.04, 0.5, 0.96]:
@@ -173,7 +174,7 @@ func stairs(a: Vector3, b: Vector3, width: float, label := "") -> void:
 	mi.mesh = st.commit()
 	mi.material_override = mat(STAIR_COL, 0.7)
 	deco.add_child(mi)
-	stairs_list.append([a, b])
+	stairs_list.append([a, b, test_back])
 	if label != "":
 		var lb := Label3D.new()
 		lb.text = label
@@ -479,11 +480,30 @@ func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color
 			for j in nz:
 				var outer := i == 0 or i == nx
 				seg.call(Vector3(x, y, -D / 2.0 + (j + 0.5) * cell), false, cell, (not outer) or (i + j) % 2 == 1 - par, color if outer else color.darkened(0.1))
-		put.call(Vector3(0, y + h + 0.2, 0), Vector3(W + 0.6, 0.4, D + 0.6), color.darkened(0.25))
+		var slab_col := color.darkened(0.25)
+		if floors == 2 and f == 0 and nx >= 2:
+			# stairwell: cell (0,0) gets a hole in the ceiling slab for the interior staircase
+			var l0 := Vector3(-W / 2.0 + 0.5 * cell, 0, -D / 2.0 + 0.5 * cell)
+			var hx0 := l0.x + 1.25
+			var hx1 := l0.x + 3.45
+			var hz0 := l0.z - 0.5
+			var hz1 := l0.z + 3.3
+			var sx0 := -W / 2.0 - 0.3
+			var sx1 := W / 2.0 + 0.3
+			var sz0 := -D / 2.0 - 0.3
+			var sz1 := D / 2.0 + 0.3
+			var sy := y + h + 0.2
+			for r in [[sx0, hx0, sz0, sz1], [hx1, sx1, sz0, sz1], [hx0, hx1, sz0, hz0], [hx0, hx1, hz1, sz1]]:
+				put.call(Vector3((r[0] + r[1]) / 2.0, sy, (r[2] + r[3]) / 2.0), Vector3(r[1] - r[0], 0.4, r[3] - r[2]), slab_col)
+			var sa := Vector3(l0.x + 2.35, 0, l0.z - 2.6)
+			stairs(c + bs * sa, c + bs * (sa + Vector3(0, fh, 5.85)), 2.0, "STAIRS UP", false, 0.3)
+		else:
+			put.call(Vector3(0, y + h + 0.2, 0), Vector3(W + 0.6, 0.4, D + 0.6), slab_col)
 		for i in nx:
 			for j in nz:
 				var lc := Vector3(-W / 2.0 + (i + 0.5) * cell, y, -D / 2.0 + (j + 0.5) * cell)
 				rooms.append(c + bs * lc)
+				var stair_cell: bool = floors == 2 and nx >= 2 and i == 0 and j == 0
 				var fl := MeshInstance3D.new()
 				var fm := BoxMesh.new()
 				fm.size = Vector3(cell - 0.5, 0.03, cell - 0.5)
@@ -491,7 +511,8 @@ func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color
 				fl.mesh = fm
 				fl.position = c + bs * (lc + Vector3(0, 0.015, 0))
 				fl.rotation = rot
-				deco.add_child(fl)
+				if not (stair_cell and f == 1):   # no floor tile over the stairwell hole
+					deco.add_child(fl)
 				if q > 0:
 					var panel := MeshInstance3D.new()
 					var pm := BoxMesh.new()
@@ -501,8 +522,37 @@ func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color
 					panel.position = c + bs * (lc + Vector3(0, h - 0.05, 0))
 					panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					deco.add_child(panel)
-				# cover in one corner per room (alternating), clear of the centred doorways
+				# furniture: four room themes (barracks / mess / armory / command), all solid boxes in the
+				# corners so doorways and room centres stay clear; the stairwell cell skips its right side
 				var cs := 1.0 if (i + j) % 2 == 0 else -1.0
+				var wood := Color(0.42, 0.3, 0.2)
+				var steel := Color(0.3, 0.32, 0.36)
+				var cloth := accent.darkened(0.45)
+				var items := []   # [local offset, size, colour, side (-1 left / +1 right)]
+				match (i + 2 * j + f) % 4:
+					0:   # barracks: two bunks
+						items = [[Vector3(-2.3, 0.8, -2.7), Vector3(1.8, 1.6, 0.9), cloth, -1], [Vector3(2.3, 0.8, -2.7), Vector3(1.8, 1.6, 0.9), cloth, 1], [Vector3(-2.3, 1.7, -2.7), Vector3(1.8, 0.15, 0.9), wood, -1]]
+					1:   # mess: table + stools, shelving
+						items = [[Vector3(-2.3, 0.45, -2.5), Vector3(1.6, 0.9, 0.9), wood, -1], [Vector3(-2.3, 0.25, -1.4), Vector3(0.5, 0.5, 0.5), steel, -1], [Vector3(-1.5, 0.25, -1.4), Vector3(0.5, 0.5, 0.5), steel, -1], [Vector3(2.3, 1.0, -3.0), Vector3(1.6, 2.0, 0.5), steel, 1]]
+					2:   # armory: weapon rack, stacked crates
+						items = [[Vector3(-2.3, 0.7, -3.0), Vector3(1.8, 1.4, 0.5), steel, -1], [Vector3(2.6, 0.5, -2.7), Vector3(1.0, 1.0, 1.0), wood, 1], [Vector3(2.6, 1.4, -2.7), Vector3(0.8, 0.8, 0.8), wood.lightened(0.15), 1]]
+					_:   # command: comm station + lockers
+						items = [[Vector3(-2.3, 0.5, -2.8), Vector3(1.6, 1.0, 0.7), steel, -1], [Vector3(2.3, 1.0, -3.0), Vector3(1.8, 2.0, 0.5), cloth.lightened(0.1), 1], [Vector3(-2.3, 0.45, -1.7), Vector3(0.6, 0.9, 0.6), steel, -1]]
+				for it in items:
+					if stair_cell and int(it[3]) > 0:
+						continue
+					put.call(lc + (it[0] as Vector3), it[1], it[2])
+				if (i + 2 * j + f) % 4 == 3 and q > 0:   # Medium/High: glowing comm screen above the station
+					var scr := MeshInstance3D.new()
+					var scm := BoxMesh.new()
+					scm.size = Vector3(1.2, 0.5, 0.05)
+					scm.material = mat(accent.lightened(0.3), 0.5, 2.0)
+					scr.mesh = scm
+					scr.position = c + bs * (lc + Vector3(-2.3, 1.45, -3.1))
+					scr.rotation = rot
+					scr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					deco.add_child(scr)
+
 				# wall console in the opposite corner: solid on every quality; only the lit screen is
 				# Medium/High
 				var cpos := lc + Vector3(-cs * (cell / 2.0 - 1.4), 0.5, cell / 2.0 - 0.6)
@@ -517,7 +567,8 @@ func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color
 					con.rotation = rot
 					con.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					deco.add_child(con)
-				prop("crate", c + bs * (lc + Vector3(cs * (cell / 2.0 - 1.1), 0, cell / 2.0 - 1.1)), yaw + 0.2, 1.1, "box")
+				if not stair_cell:   # (the stairwell cell keeps its right side clear for the stairs)
+					prop("crate", c + bs * (lc + Vector3(cs * (cell / 2.0 - 1.1), 0, cell / 2.0 - 1.1)), yaw + 0.2, 1.1, "box")
 	var top := floors * fh
 	put.call(Vector3(0, top + 0.05, 0), Vector3(W * 0.6, 0.15, D * 0.6), accent)
 	# ramp off a solid stretch of the -Z wall (cell i=1 is never a ground-floor door there) up to the
