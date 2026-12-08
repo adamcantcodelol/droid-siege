@@ -22,7 +22,17 @@ $G --headless --path . -- --test=commando | grep "\[test\]"
 $G --headless --path . -- --test=hold | grep "\[test\]"
 $G --headless --path . -- --test=koth | grep "\[test\]"
 $G --headless --path . -- --test=ctf | grep "\[test\]"
-for m in 0 1 2 3 4 5; do $G --headless --path . -- --test=mapcheck$m | grep "\[test\] \(OK\|FAIL\|mapcheck\)"; done
+# Map checks on Low and High (stairs climbed, no walk-through props, everything reachable),
+# then collision parity: the collision fingerprint must be identical on both presets.
+for m in 0 1 2 3 4 5; do
+  lo=$(DS_QUALITY=0 $G --headless --path . -- --test=mapcheck$m 2>&1 | grep "\[test\]")
+  hi=$(DS_QUALITY=2 $G --headless --path . -- --test=mapcheck$m 2>&1 | grep "\[test\]")
+  echo "$lo" | grep "\[test\] \(OK\|FAIL\|mapcheck\)"
+  echo "$hi" | grep "\[test\] \(OK\|FAIL\)" | sed 's/MAPCHECK/MAPCHECK(High)/'
+  flo=$(echo "$lo" | grep fingerprint | sed 's/q=[0-9]//')
+  fhi=$(echo "$hi" | grep fingerprint | sed 's/q=[0-9]//')
+  if [ -n "$flo" ] && [ "$flo" = "$fhi" ]; then echo "[test] OK COLLISION PARITY map$m Low==High"; else echo "[test] FAIL COLLISION PARITY map$m: '$flo' vs '$fhi'"; fi
+done
 $G --headless --path . -- --test=smokefail | grep "\[test\]"
 $G --headless --path . -- --test=server > /tmp/ds_server.log 2>&1 &
 sleep 2

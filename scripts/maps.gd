@@ -702,14 +702,13 @@ func _dress(layout: String) -> void:
 	match layout:
 		"felucia":
 			_scatter("plant", 30 * mul, rect, 0.8, 1.6, "none", Color(0.9, 1.1, 0.9))
-			_scatter("mushroom", 10 * mul, rect, 0.6, 1.4, "none", Color(1.0, 0.9, 1.1))
+			_scatter("mushroom", 10 * mul, rect, 0.3, 0.7, "none", Color(1.0, 0.9, 1.1))   # small caps: walk-over size
 		"kamino":
 			_scatter("light_floor", 8 * mul, rect, 0.5, 0.5, "none")
 		"mustafar":
-			_scatter("rock", 20 * mul, rect, 0.4, 0.9, "none", Color(0.6, 0.45, 0.4))
-			_scatter("pipes", 3 * mul, rect, 1.0, 1.0, "none")
+			_scatter("rock", 20 * mul, rect, 0.3, 0.7, "none", Color(0.6, 0.45, 0.4))
 		_:
-			_scatter("rock", 24 * mul, rect, 0.3, 0.8, "none", tint)
+			_scatter("rock", 24 * mul, rect, 0.3, 0.7, "none", tint)
 			_scatter("plant", 10 * mul, rect, 0.5, 1.0, "none", Color(0.9, 0.8, 0.6))
 	if q == 2:
 		# High: a few extra coloured lights around the posts
@@ -730,9 +729,9 @@ func _geonosis_landmarks(rock: Color, cliff: Color) -> void:
 		var x := 12.0 + k * 4.3
 		if absf(x - 25.0) > 1.5:
 			B.box(Vector3(x, 4.6, -51.25), Vector3(1.6, 1.2, 0.5), stone.darkened(0.1))
-	if B.q > 0:
-		for x in [14.0, 36.0]:
-			B.prop("antenna", Vector3(x, 4, -49), 0.0, 2.4, "none", Color(1.1, 0.8, 0.6))
+	# solid dressing (collides): built on every quality so collision is identical
+	for x in [14.0, 36.0]:   # beside the wall (not on its narrow walkway)
+		B.prop("antenna", Vector3(x, 0, -46.5), 0.0, 4.0, "none", Color(1.1, 0.8, 0.6))
 	# --- arena ruin (NW)
 	var c := Vector3(-56, 0, -62)
 	var R := 13.0
@@ -765,14 +764,13 @@ func _geonosis_landmarks(rock: Color, cliff: Color) -> void:
 	B.prop("turret_cannon", Vector3(80, 5, -22), -PI / 2.0, 1.6, "none")
 	# --- south-east canyon ridge (long, walkable, splits the LZ approach)
 	B.hill(Vector3(50, 0, 66), 7.5, 3.0, 3.4, rock, 1.8, 1.0, 0.0, 8)
-	if B.q > 0:
-		# Medium/High: banners, wreckage and spires around the set pieces (visual only)
-		for k in 6:
-			var a4 := TAU * float(k) / 6.0
-			B.prop("rock_formation", c + Vector3(sin(a4), 0, cos(a4)) * 22.0, a4, rd.randf_range(6.0, 10.0), "none", Color(1.25, 0.82, 0.6))
-		for p in [Vector3(-4, 0, 49), Vector3(15, 0, 55), Vector3(70, 0, -2), Vector3(-48, 0, -50)]:
-			B.prop("barrel", p, rd.randf() * TAU, 1.1, "none", Color(1.0, 0.85, 0.75))
-		B.prop("gunship", Vector3(-30, 0, -40), 0.9, 2.6, "none", Color(0.95, 0.9, 0.85))   # second LAAT wreck
+	# solid dressing (collides): built on every quality so collision is identical
+	for k in 6:
+		var a4 := TAU * float(k) / 6.0
+		B.prop("rock_formation", c + Vector3(sin(a4), 0, cos(a4)) * 22.0, a4, rd.randf_range(6.0, 10.0), "none", Color(1.25, 0.82, 0.6))
+	for p in [Vector3(-4, 0, 49), Vector3(15, 0, 55), Vector3(70, 0, -2), Vector3(-48, 0, -50)]:
+		B.prop("barrel", p, rd.randf() * TAU, 1.1, "none", Color(1.0, 0.85, 0.75))
+	B.prop("gunship", Vector3(-30, 0, -40), 0.9, 2.6, "none", Color(0.95, 0.9, 0.85))   # second LAAT wreck
 
 
 # ----------------------------------------------------------------------- v1.4 Mustafar hand-built
@@ -793,14 +791,15 @@ func _mustafar_landmarks(rock: Color, metal: Color) -> void:
 	B.platform(Vector3(12, 0, 5), Vector3(5, 4, 18), steel, [0, 1], Color(0.36, 0.3, 0.27), true)
 	for sx in [-1.0, 1.0]:
 		B.box(Vector3(12 + sx * 2.3, 4.6, 5), Vector3(0.25, 1.2, 10.0), Color(0.85, 0.55, 0.15))
+	# solid dressing (collides): built on every quality so collision is identical
+	B.prop("pipes", Vector3(15.2, 0, -3), 0.0, 1.6, "none")
 	if B.q > 0:
 		B.light(Vector3(12, 6.5, 5), Color(1.0, 0.5, 0.2), 1.2, 14.0)
-		B.prop("pipes", Vector3(15.2, 0, -3), 0.0, 1.6, "none")
-	if B.q > 0:
-		for p in [Vector3(70, 0, 30), Vector3(40, 0, -40), Vector3(-80, 0, -40), Vector3(-30, 0, 60)]:
-			B.prop("container_structure", p, rd.randf() * TAU, 3.5, "none", Color(0.7, 0.5, 0.4))
-		for p in [Vector3(60, 0, -12), Vector3(-50, 0, -75), Vector3(20, 0, 60)]:
-			B.prop("pipes", p, rd.randf() * TAU, 1.4, "none")
+	# solid dressing (collides): built on every quality so collision is identical
+	for p in [Vector3(70, 0, 30), Vector3(40, 0, -40), Vector3(-80, 0, -40), Vector3(-30, 0, 60)]:
+		B.prop("container_structure", p, rd.randf() * TAU, 3.5, "none", Color(0.7, 0.5, 0.4))
+	for p in [Vector3(60, 0, -12), Vector3(-50, 0, -75), Vector3(20, 0, 60)]:
+		B.prop("pipes", p, rd.randf() * TAU, 1.4, "none")
 
 
 # ----------------------------------------------------------------------- v1.4 Kamino hand-built
@@ -829,15 +828,15 @@ func _kamino_landmarks(metal: Color) -> void:
 		B.cyl(Vector3(x, 0, 10), 0.5, 0.5, 3.6, white.darkened(0.15), true, 8)
 	B.decks.append(Vector3(-45.5, 4.0, 10))
 	B.platform(Vector3(-30, 0, 10), Vector3(8, 4, 8), white, [2], Color(0.6, 0.62, 0.66), true)
-	if B.q > 0:
-		B.prop("antenna", Vector3(-27.5, 4, 12.5), 0.0, 3.0, "none")
-		for x in [-52.0, -39.0]:
-			B.prop("light_floor", Vector3(x, 4.0, 10), 0.0, 0.5, "none")
-	if B.q > 0:
-		for p in [Vector3(-58, 4, 2), Vector3(-74, 4, 18), Vector3(62, 3, 8), Vector3(74, 3, 22)]:
-			B.prop("light_floor", p, 0.0, 0.6, "none")
-		B.prop("antenna", Vector3(-74, 4, 2), 0.0, 3.0, "none")
-		B.prop("antenna", Vector3(72, 6, 23), 0.0, 2.4, "none")
+	# solid dressing (collides): built on every quality so collision is identical
+	B.prop("antenna", Vector3(-27.5, 4, 12.5), 0.0, 3.0, "none")
+	for x in [-52.0, -39.0]:
+		B.prop("light_floor", Vector3(x, 4.0, 10), 0.0, 0.5, "none")
+	# solid dressing (collides): built on every quality so collision is identical
+	for p in [Vector3(-58, 4, 2), Vector3(-74, 4, 18), Vector3(62, 3, 8), Vector3(74, 3, 22)]:
+		B.prop("light_floor", p, 0.0, 0.6, "none")
+	B.prop("antenna", Vector3(-74, 4, 2), 0.0, 3.0, "none")
+	B.prop("antenna", Vector3(72, 6, 23), 0.0, 2.4, "none")
 
 
 # ----------------------------------------------------------------------- v1.4 Felucia hand-built
@@ -862,13 +861,13 @@ func _felucia_landmarks(rock: Color, cliff: Color) -> void:
 	B.platform(fp, Vector3(10, 4, 10), stone.darkened(0.1), [0, 1], rock, true)
 	for x in [-3.5, 3.5]:
 		B.box(fp + Vector3(x, 4.6, 0), Vector3(0.5, 1.2, 4.0), stone.darkened(0.25))
-	if B.q > 0:
-		B.prop("mushroom", fp + Vector3(6.5, 0, 3), 0.4, 11.0, "none", Color(1.1, 0.8, 1.2))
-		for k in 8:
-			var a := TAU * float(k) / 8.0
-			B.prop("mushroom", c + Vector3(sin(a), 0, cos(a)) * 15.0, a, rd.randf_range(5.0, 9.0), "none", Color(1.0, 0.9, 1.1))
-		for x in [-34.0, -6.0]:
-			B.prop("plant", Vector3(x, 3.5, 48), 0.0, 1.4, "none", Color(0.9, 1.1, 0.9))
+	# solid dressing (collides): built on every quality so collision is identical
+	B.prop("mushroom", fp + Vector3(6.5, 0, 3), 0.4, 11.0, "none", Color(1.1, 0.8, 1.2))
+	for k in 8:
+		var a := TAU * float(k) / 8.0
+		B.prop("mushroom", c + Vector3(sin(a), 0, cos(a)) * 15.0, a, rd.randf_range(5.0, 9.0), "none", Color(1.0, 0.9, 1.1))
+	for x in [-34.0, -6.0]:
+		B.prop("plant", Vector3(x, 3.5, 48), 0.0, 1.4, "none", Color(0.9, 1.1, 0.9))
 
 
 # ----------------------------------------------------------------------- v1.4 Umbara hand-built
@@ -897,16 +896,17 @@ func _umbara_landmarks(rock: Color, cliff: Color) -> void:
 			var ln: float = span[1] - span[0]
 			for z in [-48.0, -52.6]:
 				B.box(Vector3(mx, 0.7, z), Vector3(ln, 1.4, 1.0), cliff, Vector3.ZERO, true)
-	if B.q > 0:
-		for x in [-25.0, -13.0, 13.0, 25.0]:
-			B.prop("sack_trench", Vector3(x, 1.4, -47.6), 0.0, 0.6, "none")
+	# solid dressing (collides): built on every quality so collision is identical
+	for x in [-25.0, -13.0, 13.0, 25.0]:
+		B.prop("sack_trench", Vector3(x, 1.4, -47.6), 0.0, 0.6, "none")
 	for x in [-8.0, 8.0]:
 		B.box(Vector3(x, 4.6, 41.3), Vector3(3.0, 1.2, 0.4), hull.darkened(0.2))
+	# solid dressing (collides): built on every quality so collision is identical
+	for p in [Vector3(-80, 0, 30), Vector3(80, 0, 40), Vector3(-80, 0, -60)]:
+		B.prop("container_structure", p, rd.randf() * TAU, 3.0, "none", Color(0.6, 0.5, 0.9))
 	if B.q > 0:
 		for z in [-6.0, 6.0]:
 			B.light(hc + Vector3(0, 6.2, z), Color(0.6, 0.4, 1.0), 0.9, 12.0)
-		for p in [Vector3(-80, 0, 30), Vector3(80, 0, 40), Vector3(-80, 0, -60)]:
-			B.prop("container_structure", p, rd.randf() * TAU, 3.0, "none", Color(0.6, 0.5, 0.9))
 
 
 # ----------------------------------------------------------------------- v1.4 Christophsis hand-built
@@ -937,6 +937,6 @@ func _christophsis_landmarks(rock: Color, cliff: Color) -> void:
 	if B.q > 0:
 		for zz in [44.0, 51.0, 58.0]:
 			B.prop("light_floor", Vector3(28, 3.0, zz), 0.0, 0.3, "none")
-	if B.q > 0:
-		for p in [Vector3(-70, 0, -35), Vector3(-38, 0, -70), Vector3(15, 0, 51), Vector3(40, 0, 51)]:
-			B.prop("rock_formation", p, rd.randf() * TAU, rd.randf_range(4.0, 7.0), "none", Color(0.5, 0.9, 1.1))
+	# solid dressing (collides): built on every quality so collision is identical
+	for p in [Vector3(-70, 0, -35), Vector3(-38, 0, -70), Vector3(15, 0, 51), Vector3(40, 0, 51)]:
+		B.prop("rock_formation", p, rd.randf() * TAU, rd.randf_range(4.0, 7.0), "none", Color(0.5, 0.9, 1.1))

@@ -2216,6 +2216,42 @@ func _test_mapcheck() -> void:
 	for key in ["LZ", "post0", "post1", "post2", "team0", "team1"]:
 		if starts.has(key) and builder.in_lava(starts[key]):
 			fails.append("%s in lava" % key)
+	var wt := []
+	var probe := PhysicsShapeQueryParameters3D.new()
+	var ps := SphereShape3D.new()
+	ps.radius = 0.35
+	probe.shape = ps
+	probe.collision_mask = 1
+	for it in builder.walkthrough:
+		probe.transform = Transform3D(Basis(), it[1])
+		if space.intersect_shape(probe, 1).is_empty():
+			wt.append("%s@(%.0f,%.0f,%.0f)" % [it[0], it[1].x, it[1].y, it[1].z])
+	if not wt.is_empty():
+		fails.append("walk-through props (visible, no collision): %s" % [wt])
+	# v1.3.3: physically climb every staircase with real input (not just the navmesh)
+	var sp = local_player()
+	sp.god = true
+	for si in builder.stairs_list.size():
+		var fa: Vector3 = builder.stairs_list[si][0]
+		var fb: Vector3 = builder.stairs_list[si][1]
+		var dir := Vector3(fb.x - fa.x, 0, fb.z - fa.z).normalized()
+		sp.global_position = fa - dir * 1.2 + Vector3(0, 0.3, 0)
+		sp.velocity = Vector3.ZERO
+		sp.rotation.y = atan2(-dir.x, -dir.z)
+		await get_tree().physics_frame
+		Input.action_press("move_forward")
+		var top_y := -99.0
+		for f in 300:
+			await get_tree().physics_frame
+			sp.rotation.y = atan2(-dir.x, -dir.z)
+			top_y = maxf(top_y, sp.global_position.y)
+			if top_y >= fb.y - 0.35:
+				break
+		Input.action_release("move_forward")
+		if top_y < fb.y - 0.35:
+			fails.append("stairs%d not climbable (reached y=%.1f of %.1f from %s)" % [si, top_y, fb.y, fa])
+	print("[test] stairs climbed: %d %s" % [builder.stairs_list.size(), builder.stairs_list])
+	sp.god = false
 	if not builder.geysers.is_empty():
 		var lp = local_player()
 		var g0: Dictionary = builder.geysers[0]

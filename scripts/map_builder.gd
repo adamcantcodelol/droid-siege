@@ -24,6 +24,10 @@ const CHUNK := 48.0
 var q := 1
 var _low_skip := 0
 var decks: Array = []          # v1.3: tops of hills/platforms (mapcheck: must be reachable on foot)
+var stairs_list: Array = []    # v1.3.3: [foot, top] of every staircase (mapcheck climbs each one)
+var walkthrough: Array = []    # v1.3.3: solid-looking props placed without collision (mapcheck fails on any)
+const PASS_THROUGH := ["plant", "light_floor", "landing_pad", "mountain_group"]   # foliage, floor lamps, flat pads, far scenery
+const STAIR_COL := Color(1.0, 0.76, 0.12)   # hazard yellow: stairs read clearly on every map and quality
 const KEEP_LOW := ["mountain_group", "gunship", "antenna", "turret_cannon", "landing_pad", "base", "container_structure"]
 
 
@@ -131,6 +135,58 @@ func ramp(a: Vector3, b: Vector3, width: float, color: Color) -> void:
 	body.transform.basis = basis
 
 
+## Staircase from a (foot) to b (top): smooth ramp collision underneath (walks like a ramp, no
+## step snagging), bright yellow step treads + handrails merged into ONE mesh (1 draw call), solid
+## rails on both sides, and an optional floating sign at the foot. Same on every quality.
+func stairs(a: Vector3, b: Vector3, width: float, label := "") -> void:
+	ramp(a, b, width, STAIR_COL.darkened(0.55))
+	var flat := Vector2(b.x - a.x, b.z - a.z)
+	var run := flat.length()
+	var rise := b.y - a.y
+	var length := sqrt(run * run + rise * rise)
+	var yaw := atan2(-flat.x, -flat.y)
+	var pitch := atan2(rise, run)
+	var yb := Basis(Vector3.UP, yaw)
+	var sb := yb * Basis(Vector3.RIGHT, pitch)
+	var n := maxi(3, ceili(rise / 0.24))
+	var sh := rise / float(n)
+	var st := SurfaceTool.new()
+	var step := BoxMesh.new()
+	step.size = Vector3(width - 0.12, sh + 0.06, run / float(n) + 0.02)
+	for k in n:
+		var p := a.lerp(b, (float(k) + 0.5) / float(n))
+		st.append_from(step, 0, Transform3D(yb, p + Vector3(0, sh * 0.25 - (sh + 0.06) / 2.0, 0)))
+	var bar := BoxMesh.new()
+	bar.size = Vector3(0.09, 0.09, length)
+	var post := BoxMesh.new()
+	post.size = Vector3(0.07, 0.95, 0.07)
+	var mid := (a + b) / 2.0
+	for sx in [-1.0, 1.0]:
+		var side := sb * Vector3(sx * (width / 2.0 - 0.05), 0, 0)
+		st.append_from(bar, 0, Transform3D(sb, mid + side + sb * Vector3(0, 0.95, 0)))
+		for t in [0.04, 0.5, 0.96]:
+			st.append_from(post, 0, Transform3D(yb, a.lerp(b, t) + side + Vector3(0, 0.48, 0)))
+		# the rail you can see is the rail you can't walk through
+		var rb := box(mid + side + sb * Vector3(0, 0.5, 0), Vector3(0.12, 1.0, length), Color.WHITE, Vector3.ZERO, false)
+		rb.transform.basis = sb
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat(STAIR_COL, 0.7)
+	deco.add_child(mi)
+	stairs_list.append([a, b])
+	if label != "":
+		var lb := Label3D.new()
+		lb.text = label
+		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lb.font_size = 56
+		lb.pixel_size = 0.008
+		lb.outline_size = 12
+		lb.modulate = STAIR_COL
+		lb.position = a + Vector3(0, 2.6, 0)
+		lb.visibility_range_end = 45.0
+		deco.add_child(lb)
+
+
 ## Decorative flat disc (no collision): pads, ponds, decals.
 func disc(pos: Vector3, radius: float, color: Color, emit := 0.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -204,6 +260,14 @@ func prop(name: String, pos: Vector3, yaw: float = 0.0, height: float = 0.0, col
 	# sit the model's bottom on pos.y
 	var c0 := aabb.get_center()
 	var xf := Transform3D(basis, pos - basis * Vector3(c0.x, aabb.position.y, c0.z))
+	if collide == "none" and not (name in PASS_THROUGH) and aabb.size.y * s > 0.75 and absf(pos.x) < 88.0 and absf(pos.z) < 88.0:
+		# v1.3.3: anything that looks solid collides (no more walking through rocks, barrels,
+		# containers, antennas, mushroom trunks, wrecks). Callers build these on every quality.
+		collide = "cyl" if (name.begins_with("rock") or name in ["mushroom", "antenna", "barrel"] or name.begins_with("tree")) else "box"
+		if name == "mushroom" or name == "antenna":
+			col_frac = 0.12
+	if collide == "none" and not (name in PASS_THROUGH) and aabb.size.y * s > 0.75 and absf(pos.x) < 88.0 and absf(pos.z) < 88.0:
+		walkthrough.append([name, xf * aabb.get_center()])   # backstop: mapcheck fails on any
 	if collide == "none" and q == 0 and not (name in KEEP_LOW):
 		_low_skip += 1
 		if _low_skip % 2 == 1:
@@ -439,25 +503,27 @@ func complex(c: Vector3, yaw: float, nx: int, nz: int, cell: float, color: Color
 					deco.add_child(panel)
 				# cover in one corner per room (alternating), clear of the centred doorways
 				var cs := 1.0 if (i + j) % 2 == 0 else -1.0
-				if q > 0:   # Medium/High: wall console with a lit screen in the opposite corner (no collision)
-					for part in [[Vector3(-cs * (cell / 2.0 - 1.4), 0.5, cell / 2.0 - 0.6), Vector3(1.6, 1.0, 0.5), Color(0.25, 0.26, 0.3), 0.0],
-							[Vector3(-cs * (cell / 2.0 - 1.4), 1.3, cell / 2.0 - 0.4), Vector3(1.3, 0.5, 0.05), accent.lightened(0.3), 1.8]]:
-						var con := MeshInstance3D.new()
-						var cm := BoxMesh.new()
-						cm.size = part[1]
-						cm.material = mat(part[2], 0.5, part[3])
-						con.mesh = cm
-						con.position = c + bs * (lc + (part[0] as Vector3))
-						con.rotation = rot
-						con.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-						deco.add_child(con)
+				# wall console in the opposite corner: solid on every quality; only the lit screen is
+				# Medium/High
+				var cpos := lc + Vector3(-cs * (cell / 2.0 - 1.4), 0.5, cell / 2.0 - 0.6)
+				put.call(cpos, Vector3(1.6, 1.0, 0.5), Color(0.25, 0.26, 0.3))
+				if q > 0:
+					var con := MeshInstance3D.new()
+					var cm := BoxMesh.new()
+					cm.size = Vector3(1.3, 0.5, 0.05)
+					cm.material = mat(accent.lightened(0.3), 0.5, 1.8)
+					con.mesh = cm
+					con.position = c + bs * (lc + Vector3(-cs * (cell / 2.0 - 1.4), 1.3, cell / 2.0 - 0.4))
+					con.rotation = rot
+					con.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					deco.add_child(con)
 				prop("crate", c + bs * (lc + Vector3(cs * (cell / 2.0 - 1.1), 0, cell / 2.0 - 1.1)), yaw + 0.2, 1.1, "box")
 	var top := floors * fh
 	put.call(Vector3(0, top + 0.05, 0), Vector3(W * 0.6, 0.15, D * 0.6), accent)
 	# ramp off a solid stretch of the -Z wall (cell i=1 is never a ground-floor door there) up to the
 	# roof (1 floor) or the upper storey's doorway (2 floors)
 	var rx := -W / 2.0 + 1.5 * cell
-	ramp(c + bs * Vector3(rx, 0, -D / 2.0 - 9.5), c + bs * Vector3(rx, fh, -D / 2.0 - 0.3), 3.0, color.darkened(0.2))
+	stairs(c + bs * Vector3(rx, 0, -D / 2.0 - 9.5), c + bs * Vector3(rx, fh, -D / 2.0 - 0.3), 3.4, "STAIRS UP: ROOF" if floors == 1 else "STAIRS UP: 2ND FLOOR")
 	if floors == 1:
 		decks.append(c + Vector3(0, fh, 0))
 		for sx in [-1.0, 1.0]:
