@@ -36,27 +36,39 @@ func _ready() -> void:
 	stripe.anchor_bottom = 0.64
 	add_child(stripe)
 
+	# Layout that always fits: title on top, the active card in a ScrollContainer that takes the
+	# remaining height, status + stats footer pinned to the bottom (never clipped on short windows).
 	var outer := VBoxContainer.new()
+	outer.name = "Outer"
 	outer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	outer.alignment = BoxContainer.ALIGNMENT_CENTER
-	outer.add_theme_constant_override("separation", 6)
+	outer.offset_left = 8
+	outer.offset_right = -8
+	outer.offset_top = 4
+	outer.offset_bottom = -4
+	outer.add_theme_constant_override("separation", 2)
 	add_child(outer)
-	var title := Label.new()
+	title = Label.new()
 	title.text = "DROID SIEGE"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 72)
+	title.add_theme_font_size_override("font_size", 56)
 	title.add_theme_color_override("font_color", Color(0.95, 0.9, 0.85))
-	title.add_theme_constant_override("outline_size", 10)
+	title.add_theme_constant_override("outline_size", 8)
 	title.add_theme_color_override("font_outline_color", Color(0.6, 0.25, 0.05))
 	outer.add_child(title)
-	var sub := Label.new()
+	sub = Label.new()
 	sub.text = "Co-op clone trooper assault  -  1 to 4 players"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 20)
+	sub.add_theme_font_size_override("font_size", 16)
 	outer.add_child(sub)
 
+	scroll = ScrollContainer.new()
+	scroll.name = "MenuScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
 	var center := CenterContainer.new()
-	outer.add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 	var holder := VBoxContainer.new()
 	center.add_child(holder)
 
@@ -74,6 +86,24 @@ func _ready() -> void:
 	var sc := CenterContainer.new()
 	sc.add_child(status)
 	outer.add_child(sc)
+	footer = PanelContainer.new()
+	footer.name = "Footer"
+	outer.add_child(footer)
+	var frow := HBoxContainer.new()
+	frow.alignment = BoxContainer.ALIGNMENT_CENTER
+	frow.add_theme_constant_override("separation", 24)
+	footer.add_child(frow)
+	credits_label = Label.new()
+	credits_label.name = "CreditsLabel"
+	credits_label.add_theme_font_size_override("font_size", 15)
+	frow.add_child(credits_label)
+	var vlab := Label.new()
+	vlab.text = "Droid Siege v%s" % Game.GAME_VERSION
+	vlab.modulate = Color(1, 1, 1, 0.55)
+	vlab.add_theme_font_size_override("font_size", 13)
+	frow.add_child(vlab)
+	get_viewport().size_changed.connect(_fit)
+	_fit()
 
 	Game.lobby_changed.connect(_refresh_lobby)
 	Game.net_status.connect(_on_status)
@@ -81,6 +111,22 @@ func _ready() -> void:
 		status.text = Game.menu_message
 		Game.menu_message = ""
 	_show("main")
+	if Game.test_mode == "menufit":
+		_test_menufit.call_deferred()
+
+
+var title: Label
+var sub: Label
+var scroll: ScrollContainer
+var footer: PanelContainer
+
+
+## Short windows (e.g. 1024x543 with the taskbar): shrink the title, drop the tagline. The card
+## scrolls inside the remaining height and the footer always stays on screen.
+func _fit() -> void:
+	var h := get_viewport().get_visible_rect().size.y
+	title.add_theme_font_size_override("font_size", 56 if h >= 860 else 40)
+	sub.visible = h >= 700
 
 
 func _panel(holder: Control) -> VBoxContainer:
@@ -88,10 +134,10 @@ func _panel(holder: Control) -> VBoxContainer:
 	holder.add_child(panel)
 	var m := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + side, 12)
+		m.add_theme_constant_override("margin_" + side, 10)
 	panel.add_child(m)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 6)
 	box.custom_minimum_size = Vector2(460, 0)
 	m.add_child(box)
 	return box
@@ -100,7 +146,7 @@ func _panel(holder: Control) -> VBoxContainer:
 func _btn(box: Control, text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 36)
+	b.custom_minimum_size = Vector2(0, 32)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.pressed.connect(cb)
 	box.add_child(b)
@@ -211,10 +257,6 @@ func _build_main(holder: Control) -> Control:
 	cls_opt.selected = Game.trooper_cls()
 	cls_opt.item_selected.connect(func(i): Game.save["cls"] = i; Game.write_save())
 	crow.add_child(cls_opt)
-	var vlab := Label.new()
-	vlab.text = "Droid Siege v%s" % Game.GAME_VERSION
-	vlab.modulate = Color(1, 1, 1, 0.5)
-	box.add_child(vlab)
 	Game.build_control_options(box)
 	_btn(box, "Singleplayer Mission", func(): Game.write_save(); Game.start_singleplayer())
 	# secondary buttons two per row so the card fits short windows even with keyboard options open
@@ -227,7 +269,6 @@ func _build_main(holder: Control) -> Control:
 	_btn(grid, "Armory (Upgrades)", func(): _show("shop"))
 	_btn(grid, "How to Play", func(): _show("help"))
 	_btn(grid, "Quit", func(): Game.write_save(); get_tree().quit())
-	credits_label = _lbl(box, "")
 	return box
 
 
@@ -503,3 +544,37 @@ func _refresh_lobby() -> void:
 		lobby_info.text = "Online server. Any trooper can press Start Mission (uses your map/difficulty choice)."
 	else:
 		lobby_info.text = "Waiting for the host to start the mission...\nThe host picks the mode (Siege, Horde, Hold the Line, TDM, FFA, King of the Hill, Capture the Flag)."
+
+
+## --test=menufit: at short window sizes the footer stays fully on screen and every main-card
+## button can be scrolled into view (catches the clipped-footer regression).
+func _test_menufit() -> void:
+	var fails := []
+	for c in panels["main"].get_children():   # worst case: keyboard-mode extras open too
+		if c is VBoxContainer:
+			c.visible = true
+	for sz in [Vector2i(1024, 500), Vector2i(1024, 543), Vector2i(1280, 600), Vector2i(800, 450), Vector2i(1366, 680)]:
+		get_window().size = sz
+		for i in 4:
+			await get_tree().process_frame
+		var vis := get_viewport().get_visible_rect()
+		var fr := footer.get_global_rect()
+		if not footer.visible or fr.end.y > vis.end.y + 0.5 or fr.position.y < vis.position.y:
+			fails.append("%s footer off-screen (%s in %s)" % [sz, fr, vis])
+		var cr := credits_label.get_global_rect()
+		if cr.end.y > vis.end.y + 0.5 or credits_label.text == "":
+			fails.append("%s credits line clipped" % sz)
+		var srect := scroll.get_global_rect()
+		for b in panels["main"].find_children("*", "Button", true, false):
+			if not (b as Control).is_visible_in_tree():
+				continue
+			scroll.ensure_control_visible(b)
+			await get_tree().process_frame
+			var br := (b as Control).get_global_rect()
+			if br.position.y < srect.position.y - 1.0 or br.end.y > srect.end.y + 1.0:
+				fails.append("%s button '%s' unreachable" % [sz, (b as Button).text])
+		print("[test] menufit %s: visible=%s footer=%s scroll=%s" % [sz, vis.size, fr, srect.size])
+		if OS.get_environment("DS_SHOT_DIR") != "":
+			scroll.scroll_vertical = 0
+			await Game._save_shot("menu_%dx%d.png" % [sz.x, sz.y])
+	Game.finish_test(fails.is_empty(), "MENUFIT %s" % [fails])

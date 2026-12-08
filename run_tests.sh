@@ -5,6 +5,7 @@ G=${GODOT:-godot}
 cd "$(dirname "$0")"
 $G --headless --editor --quit --path . >/dev/null 2>&1
 $G --headless --path . -- --test=menu | grep "\[test\]"
+$G --headless --path . -- --test=menufit | grep "\[test\] \(OK\|FAIL\)"
 $G --headless --path . -- --test=smoke | grep "\[test\]"
 $G --headless --path . -- --test=smoke2 | grep "\[test\]"
 $G --headless --path . -- --test=horde | grep "\[test\]"
