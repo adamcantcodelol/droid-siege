@@ -122,7 +122,10 @@ func _geonosis() -> void:
 		[Vector3(24, 0, 32.5), Vector3(12, 5, 35)],
 	]
 	for m in mesas:
-		B.box(m[0] + Vector3(0, m[1].y / 2.0, 0), m[1], cliff, Vector3.ZERO, true, true)
+		var mb: StaticBody3D = B.box(m[0] + Vector3(0, m[1].y / 2.0, 0), m[1], cliff, Vector3.ZERO, true, true)
+		if road_anchor == null:
+			road_anchor = mb
+		_strata(mb, m[1], cliff)
 		for k in 3:
 			var top: Vector3 = m[0] + Vector3(r.randf_range(-3, 3), m[1].y, r.randf_range(-m[1].z / 2.5, m[1].z / 2.5))
 			B.prop("rock", top, r.randf() * TAU, r.randf_range(1.4, 2.2), "box", tint)
@@ -139,6 +142,34 @@ func _geonosis() -> void:
 	# sandbag nests on the mesa tops
 	for p in [Vector3(-24, 5, -50), Vector3(-24, 5, 0), Vector3(24, 5, -12), Vector3(24, 5, 38)]:
 		B.prop("sack_trench", p, PI / 2.0, 1.0, "box")
+	# --- v1.4 redo: packed-sand trails between the posts / LZ (visual, merged)
+	var trail: Color = (M["ground"] as Color).darkened(0.12)
+	for tr in [[Vector2(0, 66), Vector2(0, -24), 9.0], [Vector2(0, -30), Vector2(50, 10), 8.0], [Vector2(0, -30), Vector2(-45, 35), 8.0],
+			[Vector2(-45, 35), Vector2(-6, 68), 7.0], [Vector2(50, 10), Vector2(6, 68), 7.0], [Vector2(-8, -76), Vector2(0, -36), 7.0]]:
+		_road(tr[0], tr[1], tr[2], trail, trail.darkened(0.08))
+	# --- signature landmark: the Great Hive, a 44 m termite-spire with three satellite spires,
+	# splitting the droid approach from the north into two routes around it
+	var hv := Vector3(0, 0, -60)
+	_hive(hv, 44.0, 6.0, rock.darkened(0.05), true)
+	for k in 3:
+		var a2 := TAU * float(k) / 3.0 + 0.6
+		_hive(hv + Vector3(sin(a2), 0, cos(a2)) * 8.5, 16.0 + float(k) * 5.0, 2.4, rock.lightened(0.04), false)
+	keep_out.append([hv, 14.0])
+	# --- hive towers along the canyon edges (solid), the Geonosian skyline
+	var hk := 0
+	for hp in [Vector3(-82, 0, -12), Vector3(-80, 0, 20), Vector3(78, 0, -22), Vector3(82, 0, 30), Vector3(-40, 0, -80), Vector3(-82, 0, 80), Vector3(30, 0, -82)]:
+		if _clear(hp, 4.0) and _body_clear(hp, 6.0):
+			_hive(hp, 18.0 + float(hk % 3) * 6.0, 3.0 + float(hk % 2), rock.darkened(0.08 * float(hk % 2)), false)
+			keep_out.append([hp, 7.0])
+			hk += 1
+	# --- Geonosian stone bridges over the two mesa passes: a walkable crossing on top, an
+	# underpass chokepoint below (low parapets, no collision change between qualities)
+	for bz in [[-24.0, -20.0], [24.0, 10.0]]:
+		var bc := Vector3(bz[0], 0, bz[1])
+		B.box(bc + Vector3(0, 4.8, 0), Vector3(5.0, 0.4, 10.4), cliff.darkened(0.06), Vector3.ZERO, true)
+		for sx in [-1.0, 1.0]:
+			B.box(bc + Vector3(sx * 2.3, 5.45, 0), Vector3(0.4, 0.9, 10.0), cliff.darkened(0.15), Vector3.ZERO, true)
+		B.decks.append(bc + Vector3(0, 5.0, 0))
 	# --- rock arches (landmarks over the lanes)
 	B.rock_arch(Vector3(-8, 0, 12), Vector3(8, 0, 12), 7.0, rock, tint)
 	B.rock_arch(Vector3(-36, 0, -8), Vector3(-52, 0, -8), 8.0, rock, tint)
@@ -469,7 +500,7 @@ func _christophsis() -> void:
 	for p in [Vector3(-20, 2.6, 4), Vector3(20, 2.6, -4), Vector3(0, 2.6, 0)]:
 		B.prop("sack_trench", p, 0.0, 1.0, "box")
 	for x in [-34.0, -12.0, 12.0, 34.0]:   # causeway lamp pylons with crystal caps
-		B.cyl(Vector3(x, 4.7, 5.7), 0.2, 0.15, 4.0, Color(0.3, 0.33, 0.38), true, 6)
+		B.cyl(Vector3(x, 2.72, 5.7), 0.2, 0.15, 4.0, Color(0.3, 0.33, 0.38), true, 6)
 	# --- streets: paved lanes between the posts (visual only, flat, same on every quality)
 	var road: Color = (M["ground"] as Color).darkened(0.35)
 	var curb := Color(0.55, 0.7, 0.8)
@@ -479,8 +510,8 @@ func _christophsis() -> void:
 	# --- signature landmark: the Crystal Spire, a 36 m crystal on a stepped plaza north of the
 	# boulevard (visible from every post); shards around it are solid cover
 	var sp := Vector3(0, 0, -48)
-	B.cyl(sp + Vector3(0, 0.3, 0), 10.5, 10.5, 0.6, cliff.lightened(0.1), true, 16)   # plaza step (walkable)
-	B.cyl(sp + Vector3(0, 18.6, 0), 3.4, 0.3, 36.0, crystal, true, 6)
+	B.cyl(sp, 10.5, 10.5, 0.6, cliff.lightened(0.1), true, 16)   # plaza step (walkable)
+	B.cyl(sp, 3.4, 0.3, 36.0, crystal, true, 6)
 	for k in 6:
 		var a := TAU * float(k) / 6.0 + 0.3
 		_shard(sp + Vector3(sin(a), 0, cos(a)) * 4.6, 7.0 + float(k % 3) * 3.0, 1.4, 0.32, a, crystal.darkened(0.08 * float(k % 2)))
@@ -505,7 +536,7 @@ func _christophsis() -> void:
 	# --- street furniture: lamp posts along the boulevard, jersey barriers as low cover
 	for x in [-6.0, 8.0, 24.0]:
 		for z in [-31.0, -14.5]:
-			B.cyl(Vector3(x, 2.5, z), 0.16, 0.12, 5.0, Color(0.3, 0.33, 0.38), true, 6)
+			B.cyl(Vector3(x, 0, z), 0.16, 0.12, 5.0, Color(0.3, 0.33, 0.38), true, 6)
 	for bp in [[Vector3(-10, 0, -22), 0.2], [Vector3(12, 0, -25), -0.15], [Vector3(-24, 0, 6.5) + Vector3(0, 0, 4), 0.8], [Vector3(24, 0, 10.5), -0.8],
 			[Vector3(-50, 0, -45), 1.2], [Vector3(38, 0, 46) + Vector3(-12, 0, 0), 0.6]]:
 		B.box(bp[0] + Vector3(0, 0.5, 0), Vector3(2.6, 1.0, 0.6), Color(0.62, 0.66, 0.7), Vector3(0, bp[1], 0), true)
@@ -515,7 +546,7 @@ func _christophsis() -> void:
 	var mroof: StaticBody3D = B.box(mk + Vector3(0, 4.4, 0), Vector3(16, 0.4, 16), city.darkened(0.15), Vector3.ZERO, true)
 	for px in [-7.6, 0.0, 7.6]:
 		for pz in [-7.6, 7.6]:
-			B.cyl(mk + Vector3(px, 2.1, pz), 0.35, 0.35, 4.2, city.darkened(0.25), true, 8)
+			B.cyl(mk + Vector3(px, 0, pz), 0.35, 0.35, 4.2, city.darkened(0.25), true, 8)
 	var awn := [Color(0.85, 0.35, 0.3), Color(0.95, 0.75, 0.3), Color(0.3, 0.7, 0.75), Color(0.6, 0.4, 0.8)]
 	for k in 4:
 		var sx := -4.5 if k % 2 == 0 else 4.5
@@ -593,6 +624,62 @@ func _perch(c: Vector3, w: float, h: float, col: Color) -> void:
 	B.stairs(c + Vector3(0, 0, w / 2.0 + 10.3), c + Vector3(0, h, w / 2.0 + 0.3), 3.4, "STAIRS UP: ROOF")
 	B.decks.append(c + Vector3(0, h, 0))
 	keep_out.append([c + Vector3(0, 0, 4.0), w])
+
+
+## Geological strata on a mesa: protruding colour bands + a lip, merged into the mesa's body.
+func _strata(b: StaticBody3D, size: Vector3, col: Color) -> void:
+	var k := 0
+	var y := 1.0
+	while y < size.y - 0.4:
+		var c := col.darkened(0.12) if k % 2 == 0 else col.lightened(0.08)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(size.x + 0.5, 0.45 + 0.15 * float(k % 3), size.z + 0.5)
+		bm.material = B.mat(c, 0.95)
+		mi.mesh = bm
+		mi.position = Vector3(0, -size.y / 2.0 + y, 0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.add_child(mi)
+		y += 1.3
+		k += 1
+
+
+## Geonosian hive spire: solid tapered column, with bulging rings, dark burrow windows and (main
+## spire) a glowing entrance, all merged into the column's body.
+func _hive(p: Vector3, h: float, rad: float, col: Color, main: bool) -> void:
+	var b: StaticBody3D = B.cyl(p, rad, rad * 0.28, h, col, true, 9)
+	var add := func(mesh: Mesh, local: Vector3, rot: Vector3) -> void:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.position = local
+		mi.rotation = rot
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.add_child(mi)
+	var n := int(h / 7.0)
+	for k in n:
+		var f := (float(k) + 0.6) / float(n + 1)
+		var rr := lerpf(rad, rad * 0.28, f) * 1.12
+		var ring := CylinderMesh.new()
+		ring.top_radius = rr * 0.92
+		ring.bottom_radius = rr
+		ring.height = 1.2
+		ring.radial_segments = 9
+		ring.material = B.mat(col.lightened(0.07), 0.95)
+		add.call(ring, Vector3(0, -h / 2.0 + f * h, 0), Vector3.ZERO)
+		for w in 3:
+			var a := TAU * float(w) / 3.0 + float(k) * 0.9
+			var win := BoxMesh.new()
+			win.size = Vector3(0.7, 1.1, 0.3)
+			win.material = B.mat(Color(0.16, 0.1, 0.07), 0.95)
+			var wr := lerpf(rad, rad * 0.28, f + 0.06)
+			add.call(win, Vector3(sin(a) * wr, -h / 2.0 + f * h + 1.4, cos(a) * wr), Vector3(0, a, 0))
+	if main:
+		var door := BoxMesh.new()
+		door.size = Vector3(2.6, 4.0, 0.4)
+		door.material = B.mat(Color(1.0, 0.5, 0.15), 0.6, 1.6)
+		add.call(door, Vector3(0, -h / 2.0 + 2.0, rad * 0.98), Vector3.ZERO)
+		if B.q > 0:
+			B.light(p + Vector3(0, 3, rad + 2.0), Color(1.0, 0.5, 0.2), 1.5, 14.0)
 
 
 ## Solid tilted crystal shard (collides) rooted at p.
