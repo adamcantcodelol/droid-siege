@@ -497,18 +497,45 @@ func _christophsis() -> void:
 			[-12, -74, 14, 10, 18], [12, -76, 10, 8, 14], [80, 58, 8, 16, 16]]:
 		_tower(Vector3(tb[0], 0, tb[1]), tb[2], tb[3], tb[4], city.darkened(0.06 * float(int(tb[4]) % 3)), crystal)
 	# --- crystal outcrops: solid cover clusters at the lane chokepoints
-	for oc in [Vector3(-20, 0, -30), Vector3(22, 0, -14), Vector3(-30, 0, 2), Vector3(32, 0, 2), Vector3(-12, 0, 40), Vector3(60, 0, -42), Vector3(-58, 0, 22)]:
+	for oc in [Vector3(-14, 0, -40), Vector3(22, 0, -14), Vector3(-30, 0, 2), Vector3(32, 0, 2), Vector3(-12, 0, 40), Vector3(60, 0, -42), Vector3(-67, 0, 28)]:
 		for k in 3:
 			var a: float = float(k) * 2.1 + oc.x * 0.1
 			_shard(oc + Vector3(sin(a), 0, cos(a)) * 1.3, 2.6 + float(k), 1.0, 0.35, a, crystal.darkened(0.15))
 		keep_out.append([oc, 4.0])
 	# --- street furniture: lamp posts along the boulevard, jersey barriers as low cover
-	for x in [-24.0, -8.0, 8.0, 24.0]:
+	for x in [-6.0, 8.0, 24.0]:
 		for z in [-31.0, -14.5]:
 			B.cyl(Vector3(x, 2.5, z), 0.16, 0.12, 5.0, Color(0.3, 0.33, 0.38), true, 6)
 	for bp in [[Vector3(-10, 0, -22), 0.2], [Vector3(12, 0, -25), -0.15], [Vector3(-24, 0, 6.5) + Vector3(0, 0, 4), 0.8], [Vector3(24, 0, 10.5), -0.8],
 			[Vector3(-50, 0, -45), 1.2], [Vector3(38, 0, 46) + Vector3(-12, 0, 0), 0.6]]:
 		B.box(bp[0] + Vector3(0, 0.5, 0), Vector3(2.6, 1.0, 0.6), Color(0.62, 0.66, 0.7), Vector3(0, bp[1], 0), true)
+	# --- covered market over the west boulevard (ALPHA side): roof on pillars, solid stalls with
+	# awnings, so the fight for the boulevard funnels through cover under a roof
+	var mk := Vector3(-19, 0, -22)
+	var mroof: StaticBody3D = B.box(mk + Vector3(0, 4.4, 0), Vector3(16, 0.4, 16), city.darkened(0.15), Vector3.ZERO, true)
+	for px in [-7.6, 0.0, 7.6]:
+		for pz in [-7.6, 7.6]:
+			B.cyl(mk + Vector3(px, 2.1, pz), 0.35, 0.35, 4.2, city.darkened(0.25), true, 8)
+	var awn := [Color(0.85, 0.35, 0.3), Color(0.95, 0.75, 0.3), Color(0.3, 0.7, 0.75), Color(0.6, 0.4, 0.8)]
+	for k in 4:
+		var sx := -4.5 if k % 2 == 0 else 4.5
+		var sz := -5.6 if k < 2 else 5.6
+		B.box(mk + Vector3(sx, 0.5, sz), Vector3(3.0, 1.0, 1.1), Color(0.7, 0.58, 0.42), Vector3.ZERO, true)   # stall counter
+		var aw := MeshInstance3D.new()   # awning (visual, merged into the roof body)
+		var am := BoxMesh.new()
+		am.size = Vector3(3.4, 0.08, 1.8)
+		am.material = B.mat(awn[k], 0.9)
+		aw.mesh = am
+		aw.transform = Transform3D(Basis(Vector3.RIGHT, 0.3 * signf(sz)), Vector3(sx, -2.0, sz - 0.4 * signf(sz)))
+		mroof.add_child(aw)
+	B.prop("crate", mk + Vector3(-6.0, 0, 0.5), 0.3, 1.0, "box")
+	B.prop("crate", mk + Vector3(6.2, 0, -0.8), -0.2, 1.0, "box")
+	if B.q > 0:
+		B.light(mk + Vector3(0, 3.6, 0), Color(1.0, 0.85, 0.6), 1.0, 12.0)
+	keep_out.append([mk, 11.5])
+	# --- rooftop sniper perches (4.2 m, parapets, yellow stairs) over the two CHARLIE avenues
+	for pc in [Vector3(60, 0, 0), Vector3(-58, 0, 4)]:
+		_perch(pc, 8.0, 4.2, city.darkened(0.1))
 	_room(Vector3(-60, 0, 65), 0.0, Color(0.55, 0.62, 0.7), Color(0.3, 0.9, 1.0))
 	_room(Vector3(30, 0, -70), 0.0, Color(0.55, 0.62, 0.7), Color(0.3, 0.9, 1.0))
 	B.bunker(Vector3(-50, 0, -10), 0.0, Color(0.4, 0.55, 0.65))
@@ -556,6 +583,16 @@ func _tower(c: Vector3, sx: float, sz: float, h: float, col: Color, glow: Color)
 		cm.rotation = Vector3(0.15, 0.4, -0.1)
 		B.deco.add_child(cm)
 	keep_out.append([c, Vector2(sx, sz).length() / 2.0 + 2.0])
+
+
+## Low solid building with a walkable roof: parapets on three sides, yellow stairs up the south face.
+func _perch(c: Vector3, w: float, h: float, col: Color) -> void:
+	B.box(c + Vector3(0, h / 2.0, 0), Vector3(w, h, w), col, Vector3.ZERO, true, true)
+	for e in [[Vector3(0, 0, -w / 2.0 + 0.2), Vector3(w, 1.1, 0.4)], [Vector3(-w / 2.0 + 0.2, 0, -1.0), Vector3(0.4, 1.1, w - 2.0)], [Vector3(w / 2.0 - 0.2, 0, -1.0), Vector3(0.4, 1.1, w - 2.0)]]:
+		B.box(c + (e[0] as Vector3) + Vector3(0, h + 0.55, 0), e[1], col.darkened(0.2), Vector3.ZERO, true)
+	B.stairs(c + Vector3(0, 0, w / 2.0 + 10.3), c + Vector3(0, h, w / 2.0 + 0.3), 3.4, "STAIRS UP: ROOF")
+	B.decks.append(c + Vector3(0, h, 0))
+	keep_out.append([c + Vector3(0, 0, 4.0), w])
 
 
 ## Solid tilted crystal shard (collides) rooted at p.
