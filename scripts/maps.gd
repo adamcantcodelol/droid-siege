@@ -409,6 +409,92 @@ func _kamino() -> void:
 	B.prop("antenna", cp + Vector3(10, 0, 8), 0.0, 4.0, "none")
 	B.prop("turret_cannon", cp + Vector3(-10, 0, -8), 0.5, 1.6, "box")
 	B.spawn_points.append_array([Vector3(-85, 0, -40), Vector3(-40, 0, -86), Vector3(40, 0, -86), Vector3(86, 0, -30), Vector3(86, 0, 30), Vector3(-86, 0, 20), Vector3(-50, 0, 86), Vector3(50, 0, 86)])
+	# ---------------- v1.4 Kamino redo
+	var cyan := Color(0.5, 0.85, 1.0)
+	# signature landmark: Tipoca cloning dome (r 20, 12 m up on a central pylon + four legs) with a
+	# 44 m cloning tower rising out of it; walk underneath, bolts hit the dome
+	var tc := Vector3(0, 0, -56)
+	var pylon: StaticBody3D = B.cyl(tc, 4.0, 3.0, 12.0, deck.darkened(0.2), true, 12)
+	for k in 4:
+		var la := TAU * float(k) / 4.0 + PI / 4.0
+		B.cyl(tc + Vector3(sin(la), 0, cos(la)) * 13.0, 0.8, 0.6, 12.0, deck.darkened(0.25), true, 8)
+	B.cyl(tc + Vector3(0, 12.0, 0), 19.0, 19.0, 4.0, white, false)   # dome underside (collision only)
+	var big := MeshInstance3D.new()
+	var bsm := SphereMesh.new()
+	bsm.radius = 20.0
+	bsm.height = 16.0
+	bsm.radial_segments = 24
+	bsm.rings = 8
+	bsm.material = B.mat(white, 0.2)
+	big.mesh = bsm
+	big.position = tc + Vector3(0, 14.0, 0)
+	B.deco.add_child(big)
+	var bring := MeshInstance3D.new()
+	var btm := TorusMesh.new()
+	btm.inner_radius = 19.4
+	btm.outer_radius = 20.3
+	btm.rings = 32
+	btm.ring_segments = 4
+	btm.material = B.mat(cyan, 0.3, 2.2)
+	bring.mesh = btm
+	bring.position = tc + Vector3(0, 14.2, 0)
+	B.deco.add_child(bring)
+	var tower: StaticBody3D = B.cyl(tc + Vector3(0, 20.0, 0), 4.5, 2.2, 30.0, white.darkened(0.05), true, 12)
+	for k in 6:   # lit window bands (merged into the tower)
+		var wb := CylinderMesh.new()
+		var f := 0.1 + 0.14 * float(k)
+		wb.top_radius = lerpf(4.5, 2.2, f) + 0.08
+		wb.bottom_radius = wb.top_radius
+		wb.height = 0.7
+		wb.radial_segments = 12
+		wb.material = B.mat(cyan, 0.3, 1.6)
+		var wm := MeshInstance3D.new()
+		wm.mesh = wb
+		wm.position = Vector3(0, -15.0 + f * 30.0, 0)
+		tower.add_child(wm)
+	var pl := CylinderMesh.new()   # pylon light ring at head height
+	pl.top_radius = 4.0
+	pl.bottom_radius = 4.05
+	pl.height = 0.4
+	pl.radial_segments = 12
+	pl.material = B.mat(cyan, 0.3, 1.8)
+	var plm := MeshInstance3D.new()
+	plm.mesh = pl
+	plm.position = Vector3(0, -6.0 + 2.6, 0)
+	pylon.add_child(plm)
+	if B.q > 0:
+		B.light(tc + Vector3(0, 8.0, 0), cyan, 1.8, 26.0)
+	# storm walkways: raised flank decks (4 m) over covered service lanes, yellow stairs
+	for ww in [[Vector3(-80, 0, -35), 40.0, true], [Vector3(80, 0, -35), 34.0, false]]:
+		var c: Vector3 = ww[0]
+		var ln: float = ww[1]
+		B.box(c + Vector3(0, 3.8, 0), Vector3(5.0, 0.4, ln), deck.darkened(0.08), Vector3.ZERO, true)
+		var outer := -1.0 if c.x < 0 else 1.0
+		B.box(c + Vector3(outer * 2.45, 4.45, 0), Vector3(0.12, 0.9, ln - 0.6), Color(0.3, 0.32, 0.36), Vector3.ZERO, true)
+		var z := -ln / 2.0 + 3.0
+		while z < ln / 2.0 - 1.0:
+			for sx in [-1.0, 1.0]:
+				B.cyl(c + Vector3(sx * 2.1, 0, z), 0.25, 0.25, 3.6, deck.darkened(0.3), true, 6)
+			z += 8.0
+		B.stairs(c + Vector3(0, 0, ln / 2.0 + 10.0), c + Vector3(0, 4.0, ln / 2.0 + 0.3), 3.4, "STAIRS UP: WALKWAY")
+		if ww[2]:
+			B.stairs(c + Vector3(0, 0, -ln / 2.0 - 10.0), c + Vector3(0, 4.0, -ln / 2.0 - 0.3), 3.4, "STAIRS UP: WALKWAY")
+		B.decks.append(c + Vector3(0, 4.0, 0))
+	# rain-slick deck: glossy puddles (Medium/High only; Low skips effects first)
+	if B.q > 0:
+		for k in 14:
+			var pp := Vector3(rd.randf_range(-80, 80), 0.012, rd.randf_range(-80, 80))
+			var pd := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = rd.randf_range(1.5, 3.5)
+			cm.bottom_radius = cm.top_radius
+			cm.height = 0.01
+			cm.radial_segments = 14
+			cm.material = B.mat(Color(0.18, 0.22, 0.28), 0.05)
+			pd.mesh = cm
+			pd.position = pp
+			pd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			B.deco.add_child(pd)
 	_add_rain()
 
 
