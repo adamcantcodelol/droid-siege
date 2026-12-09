@@ -288,8 +288,87 @@ func _felucia() -> void:
 	B.box(cp + Vector3(-10, 1, -10), Vector3(4, 2, 4), stone)
 	B.box(cp + Vector3(-10, 4.5, -10), Vector3(2, 5, 2), stone.lightened(0.2))
 	B.box(cp + Vector3(-10, 7.6, -10), Vector3(3.2, 1.2, 1.2), stone.lightened(0.2))
+	# --- v1.4 redo: giant fungal canopy landmark, root walls, branch flank decks
+	var fkeep: Array = []
+	var cc := Vector3(28, 0, 2)
+	var bark := Color(0.3, 0.22, 0.3)
+	var capc := Color(0.78, 0.32, 0.7)
+	var glow := Color(0.4, 1.0, 0.9)
+	var stalk: StaticBody3D = B.cyl(cc, 4.5, 2.6, 24.0, Color(0.72, 0.62, 0.7), true, 10)
+	for k in 5:   # glowing stalk rings (merged into the stalk)
+		var rm := CylinderMesh.new()
+		var f := 0.12 + 0.17 * float(k)
+		rm.top_radius = lerpf(4.5, 2.6, f) + 0.1
+		rm.bottom_radius = rm.top_radius
+		rm.height = 0.5
+		rm.radial_segments = 10
+		rm.material = B.mat(glow, 0.4, 1.6)
+		var rmi := MeshInstance3D.new()
+		rmi.mesh = rm
+		rmi.position = Vector3(0, -12.0 + f * 24.0, 0)
+		stalk.add_child(rmi)
+	B.cyl(cc + Vector3(0, 22.0, 0), 17.0, 17.0, 3.0, bark, false)   # cap underside (collision only)
+	var cap := MeshInstance3D.new()
+	var csm := SphereMesh.new()
+	csm.radius = 22.0
+	csm.height = 15.0
+	csm.radial_segments = 20
+	csm.rings = 6
+	csm.material = B.mat(capc, 0.6)
+	cap.mesh = csm
+	cap.position = cc + Vector3(0, 25.0, 0)
+	B.deco.add_child(cap)
+	var crm := MeshInstance3D.new()
+	var ctm := TorusMesh.new()
+	ctm.inner_radius = 20.6
+	ctm.outer_radius = 21.8
+	ctm.rings = 28
+	ctm.ring_segments = 4
+	ctm.material = B.mat(glow, 0.3, 2.0)
+	crm.mesh = ctm
+	crm.position = cc + Vector3(0, 23.4, 0)
+	B.deco.add_child(crm)
+	if B.q > 0:
+		B.light(cc + Vector3(0, 12.0, 0), glow, 2.0, 30.0)
+	fkeep.append([cc, 22.0])
+	# root walls: lane dividers built from root pillars, each with a 6 m chokepoint gap
+	for rw in [[Vector2(-62, -18), Vector2(-30, -25), 0.5], [Vector2(-14, -31), Vector2(28, -35), 0.5], [Vector2(52, 14), Vector2(88, 26), 0.45]]:
+		var w0: Vector2 = rw[0]
+		var w1: Vector2 = rw[1]
+		var wl := w0.distance_to(w1)
+		var wdir := (w1 - w0) / wl
+		var n := int(wl / 3.2)
+		for k in n:
+			var t := (float(k) + 0.5) / float(n)
+			if absf(t - float(rw[2])) < 3.0 / wl:
+				continue
+			var wp := w0 + wdir * (t * wl)
+			var hh := r.randf_range(3.8, 6.5)
+			B.cyl(Vector3(wp.x, 0, wp.y), 1.7, 1.1, hh, bark.lightened(r.randf_range(0.0, 0.12)), true, 7)
+			B.cyl(Vector3(wp.x, 0, wp.y) + Vector3(wdir.y, 0, -wdir.x) * 0.9, 1.0, 0.7, hh * 0.6, bark.darkened(0.1), true, 6)
+		for k in 6:
+			fkeep.append([Vector3(lerpf(w0.x, w1.x, k / 5.0), 0, lerpf(w0.y, w1.y, k / 5.0)), 5.0])
+	# raised branch decks (flank paths) with yellow stairs at both ends
+	for bw in [[Vector3(-78, 0, 10), 36.0], [Vector3(78, 0, 8), 30.0]]:
+		var c: Vector3 = bw[0]
+		var ln: float = bw[1]
+		B.box(c + Vector3(0, 3.8, 0), Vector3(5.0, 0.4, ln), bark.lightened(0.05), Vector3.ZERO, true)
+		var outer := -1.0 if c.x < 0 else 1.0
+		B.box(c + Vector3(outer * 2.45, 4.45, 0), Vector3(0.14, 0.9, ln - 0.6), bark.darkened(0.1), Vector3.ZERO, true)
+		var z := -ln / 2.0 + 3.0
+		while z < ln / 2.0 - 1.0:
+			for sx in [-1.0, 1.0]:
+				B.cyl(c + Vector3(sx * 2.0, 0, z), 0.5, 0.35, 3.6, bark, true, 6)
+			z += 8.0
+		B.stairs(c + Vector3(0, 0, ln / 2.0 + 10.0), c + Vector3(0, 4.0, ln / 2.0 + 0.3), 3.4, "STAIRS UP: BRANCH")
+		B.stairs(c + Vector3(0, 0, -ln / 2.0 - 10.0), c + Vector3(0, 4.0, -ln / 2.0 - 0.3), 3.4, "STAIRS UP: BRANCH")
+		B.decks.append(c + Vector3(0, 4.0, 0))
+		fkeep.append([c, ln / 2.0 + 12.0])
+		if B.q > 0:
+			B.light(c + Vector3(0, 6.0, 0), glow, 1.2, 14.0)
 	# --- fungi forest + undergrowth
 	var keep := [[tp, 18.0]]
+	keep.append_array(fkeep)
 	for pd in ponds:
 		keep.append([pd[0], pd[1] + 3.0])
 	_scatter("mushroom", 26, Rect2(-88, -88, 176, 176), 7.0, 15.0, "cyl", Color(1.3, 0.75, 1.2), keep, 0.1)
