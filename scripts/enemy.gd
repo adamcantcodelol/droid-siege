@@ -82,6 +82,12 @@ func get_enemy_id() -> int:
 
 func _ready() -> void:
 	stats = TYPES[etype].duplicate()
+	# v1.4: long city/canyon lanes: B1, B2, OOM and droideka engage from 1.6x farther. Accuracy
+	# still falls off against the original range (see world.enemy_fire), so long shots mostly
+	# miss; walls still block (muzzle ray). Anti-armor and commandos keep their ranges.
+	stats["base_range"] = stats["range"]
+	if etype in [0, 1, 2, 3]:
+		stats["range"] = float(stats["range"]) * 1.6
 	if Game.world != null:
 		stats["hp"] = float(stats["hp"]) * float(Game.world.DIFF["hp"])
 		stats["dmg"] = float(stats["dmg"]) * float(Game.world.DIFF["dmg"])

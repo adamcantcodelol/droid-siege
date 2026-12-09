@@ -1169,7 +1169,7 @@ func enemy_fire(e, target, dist: float) -> void:
 	var lead: float = float(DIFF.get("lead", 0.0))
 	if lead > 0.0 and "velocity" in target:
 		aim += target.velocity * (dist / 90.0) * lead
-	var chance: float = e.stats["acc"] * clampf(1.3 - dist / e.stats["range"], 0.35, 1.0)
+	var chance: float = e.stats["acc"] * clampf(1.3 - dist / float(e.stats.get("base_range", e.stats["range"])), 0.2, 1.0)
 	if target.is_sprinting:
 		chance *= 0.6
 	if target.get("is_crouching"):
