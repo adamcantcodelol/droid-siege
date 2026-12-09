@@ -9,6 +9,7 @@ var r := RandomNumberGenerator.new()
 var rd := RandomNumberGenerator.new()   # visual-only dressing RNG: never shifts `r`, so collision matches on every quality
 var rain: Node3D = null
 var rooms_keep: Array = []     # building centres: scatter keeps props out of them
+var keep_out: Array = []       # [centre, radius] hand-built city blocks: scatter stays out of them
 
 
 ## Enterable building + keep scattered props out of it.
@@ -69,7 +70,7 @@ func _scatter(model: String, n: int, rect: Rect2, hmin: float, hmax: float, coll
 		for rm in rooms_keep:
 			if Vector2(p.x - rm.x, p.z - rm.z).length() < 11.0:
 				bad = true
-		for k in keep:
+		for k in keep + keep_out:
 			if Vector2(p.x - k[0].x, p.z - k[0].z).length() < k[1]:
 				bad = true
 				break
@@ -445,18 +446,21 @@ func _umbara() -> void:
 
 
 # ======================================================================= CHRISTOPHSIS
+## v1.4 city redo: a crystal city. Tower blocks wall off streets so the fights run down readable
+## lanes: the north boulevard (ALPHA-BRAVO, under the Crystal Spire), two diagonal avenues to
+## CHARLIE split by the raised central causeway, and back-street flank routes along the edges.
+## Every tower is one solid box (occluder) with window bands merged into it; crystals are solid.
 func _christophsis() -> void:
 	var rock: Color = M["rock"]
 	var cliff: Color = M["cliff"]
+	var crystal := Color(0.45, 0.9, 1.0)
 	B.ground(240.0, M["ground"], M["ground"].darkened(0.1))
 	for i in 16:
 		var t := float(i) / 16.0 * TAU
 		var p := Vector3(clampf(cos(t) * 125.0, -96, 96), 0, clampf(sin(t) * 125.0, -96, 96))
 		B.prop("mountain_group", p, t, r.randf_range(12, 20), "none", Color(0.5, 0.85, 1.0))
-	for c in [Vector3(-25, 0, -15), Vector3(30, 0, -35), Vector3(-40, 0, 40), Vector3(20, 0, 25), Vector3(0, 0, -50), Vector3(50, 0, 10)]:
-		B.cyl(c + Vector3(0, 6, 0), 1.2, 0.6, 12.0, Color(0.3, 0.85, 0.95), true)
-		B.light(c + Vector3(0, 8, 0), Color(0.4, 1.0, 1.0), 1.0, 14.0)
-	B.box(Vector3(0, 1.25, 0), Vector3(70, 2.5, 10), cliff, Vector3.ZERO, true, true)  # solid bridge body
+	# --- central causeway (raised deck across the middle, ramps on all four sides)
+	road_anchor = B.box(Vector3(0, 1.25, 0), Vector3(70, 2.5, 10), cliff, Vector3.ZERO, true, true)  # solid bridge body
 	B.box(Vector3(0, 2.6, 0), Vector3(72, 0.25, 12), cliff, Vector3.ZERO, true, true)  # walkable deck
 	B.ramp(Vector3(-42, 0, 0), Vector3(-32, 2.6, 0), 6.0, rock)
 	B.ramp(Vector3(42, 0, 0), Vector3(32, 2.6, 0), 6.0, rock)
@@ -464,14 +468,119 @@ func _christophsis() -> void:
 	B.ramp(Vector3(0, 0, 22), Vector3(0, 2.6, 12), 6.0, rock)
 	for p in [Vector3(-20, 2.6, 4), Vector3(20, 2.6, -4), Vector3(0, 2.6, 0)]:
 		B.prop("sack_trench", p, 0.0, 1.0, "box")
+	for x in [-34.0, -12.0, 12.0, 34.0]:   # causeway lamp pylons with crystal caps
+		B.cyl(Vector3(x, 4.7, 5.7), 0.2, 0.15, 4.0, Color(0.3, 0.33, 0.38), true, 6)
+	# --- streets: paved lanes between the posts (visual only, flat, same on every quality)
+	var road: Color = (M["ground"] as Color).darkened(0.35)
+	var curb := Color(0.55, 0.7, 0.8)
+	for rd2 in [[Vector2(-40, -22), Vector2(45, -24), 13.0], [Vector2(-40, -20), Vector2(0, 30), 10.0], [Vector2(45, -25), Vector2(0, 30), 10.0],
+			[Vector2(0, -24), Vector2(0, -48), 9.0], [Vector2(0, 30), Vector2(55, 70), 9.0], [Vector2(-40, -20), Vector2(-60, -70), 8.0]]:
+		_road(rd2[0], rd2[1], rd2[2], road, curb)
+	# --- signature landmark: the Crystal Spire, a 36 m crystal on a stepped plaza north of the
+	# boulevard (visible from every post); shards around it are solid cover
+	var sp := Vector3(0, 0, -48)
+	B.cyl(sp + Vector3(0, 0.3, 0), 10.5, 10.5, 0.6, cliff.lightened(0.1), true, 16)   # plaza step (walkable)
+	B.cyl(sp + Vector3(0, 18.6, 0), 3.4, 0.3, 36.0, crystal, true, 6)
+	for k in 6:
+		var a := TAU * float(k) / 6.0 + 0.3
+		_shard(sp + Vector3(sin(a), 0, cos(a)) * 4.6, 7.0 + float(k % 3) * 3.0, 1.4, 0.32, a, crystal.darkened(0.08 * float(k % 2)))
+	for k in 4:
+		var a := TAU * float(k) / 4.0 + PI / 4.0
+		B.box(sp + Vector3(sin(a), 0, cos(a)) * 8.5 + Vector3(0, 1.2, 0), Vector3(3.0, 1.2, 1.0), cliff, Vector3(0, a, 0), true)   # planters
+	if B.q > 0:
+		B.light(sp + Vector3(0, 12, 0), Color(0.4, 1.0, 1.0), 2.0, 30.0)
+	keep_out.append([sp, 12.0])
+	# --- tower blocks: [x, z, size x, size z, height]
+	var city := Color(0.52, 0.6, 0.68)
+	for tb in [[-78, 12, 10, 22, 18], [-78, -24, 10, 14, 14], [78, -22, 10, 18, 22], [76, 22, 12, 14, 16], [-15, 54, 14, 10, 15],
+			[8, 75, 16, 10, 20], [28, 16, 10, 8, 12], [-26, 14, 10, 8, 12], [42, -56, 12, 12, 24], [-80, -62, 8, 14, 16],
+			[-12, -74, 14, 10, 18], [12, -76, 10, 8, 14], [80, 58, 8, 16, 16]]:
+		_tower(Vector3(tb[0], 0, tb[1]), tb[2], tb[3], tb[4], city.darkened(0.06 * float(int(tb[4]) % 3)), crystal)
+	# --- crystal outcrops: solid cover clusters at the lane chokepoints
+	for oc in [Vector3(-20, 0, -30), Vector3(22, 0, -14), Vector3(-30, 0, 2), Vector3(32, 0, 2), Vector3(-12, 0, 40), Vector3(60, 0, -42), Vector3(-58, 0, 22)]:
+		for k in 3:
+			var a: float = float(k) * 2.1 + oc.x * 0.1
+			_shard(oc + Vector3(sin(a), 0, cos(a)) * 1.3, 2.6 + float(k), 1.0, 0.35, a, crystal.darkened(0.15))
+		keep_out.append([oc, 4.0])
+	# --- street furniture: lamp posts along the boulevard, jersey barriers as low cover
+	for x in [-24.0, -8.0, 8.0, 24.0]:
+		for z in [-31.0, -14.5]:
+			B.cyl(Vector3(x, 2.5, z), 0.16, 0.12, 5.0, Color(0.3, 0.33, 0.38), true, 6)
+	for bp in [[Vector3(-10, 0, -22), 0.2], [Vector3(12, 0, -25), -0.15], [Vector3(-24, 0, 6.5) + Vector3(0, 0, 4), 0.8], [Vector3(24, 0, 10.5), -0.8],
+			[Vector3(-50, 0, -45), 1.2], [Vector3(38, 0, 46) + Vector3(-12, 0, 0), 0.6]]:
+		B.box(bp[0] + Vector3(0, 0.5, 0), Vector3(2.6, 1.0, 0.6), Color(0.62, 0.66, 0.7), Vector3(0, bp[1], 0), true)
 	_room(Vector3(-60, 0, 65), 0.0, Color(0.55, 0.62, 0.7), Color(0.3, 0.9, 1.0))
 	_room(Vector3(30, 0, -70), 0.0, Color(0.55, 0.62, 0.7), Color(0.3, 0.9, 1.0))
 	B.bunker(Vector3(-50, 0, -10), 0.0, Color(0.4, 0.55, 0.65))
 	B.bunker(Vector3(50, 0, 15), PI, Color(0.4, 0.55, 0.65))
-	B.prop("scifi_wall", Vector3(-15, 0, 35), 0.2, 2.0, "box", Color(0.6, 0.9, 1.0))
-	B.prop("scifi_wall", Vector3(18, 0, -40), -0.3, 2.0, "box", Color(0.6, 0.9, 1.0))
-	_scatter("crate", 14, Rect2(-75, -75, 150, 150), 1.0, 1.2, "box")
-	_scatter("rock_large", 6, Rect2(-85, -85, 170, 170), 2.0, 3.5, "box", Color(0.4, 0.7, 0.8), [])
+	_scatter("crate", 10, Rect2(-75, -75, 150, 150), 1.0, 1.2, "box")
+
+
+var road_anchor: StaticBody3D = null
+
+
+## A city tower: one solid box (occluder) plus glowing window bands and a plinth, all merged into
+## the tower's body so a whole skyline costs a handful of draw calls.
+func _tower(c: Vector3, sx: float, sz: float, h: float, col: Color, glow: Color) -> void:
+	var b: StaticBody3D = B.box(c + Vector3(0, h / 2.0, 0), Vector3(sx, h, sz), col, Vector3.ZERO, true, true)
+	var wm: Material = B.mat(glow.lightened(0.2), 0.4, 0.9)
+	var pm: Material = B.mat(col.darkened(0.35), 0.9)
+	var add := func(local: Vector3, size: Vector3, m: Material) -> void:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = size
+		bm.material = m
+		mi.mesh = bm
+		mi.position = local
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.add_child(mi)
+	add.call(Vector3(0, -h / 2.0 + 0.6, 0), Vector3(sx + 0.5, 1.2, sz + 0.5), pm)   # plinth
+	var y := 3.2
+	while y < h - 1.5:
+		add.call(Vector3(0, -h / 2.0 + y, sz / 2.0 + 0.03), Vector3(sx - 1.4, 0.9, 0.06), wm)
+		add.call(Vector3(0, -h / 2.0 + y, -sz / 2.0 - 0.03), Vector3(sx - 1.4, 0.9, 0.06), wm)
+		add.call(Vector3(sx / 2.0 + 0.03, -h / 2.0 + y, 0), Vector3(0.06, 0.9, sz - 1.4), wm)
+		add.call(Vector3(-sx / 2.0 - 0.03, -h / 2.0 + y, 0), Vector3(0.06, 0.9, sz - 1.4), wm)
+		y += 3.4
+	add.call(Vector3(0, h / 2.0 + 0.3, 0), Vector3(sx - 1.0, 0.6, sz - 1.0), pm)   # roof cap
+	if B.q > 0:   # Medium/High: crystal growing out of the roof (out of reach, visual only)
+		var cm := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 0.1
+		cy.bottom_radius = minf(sx, sz) * 0.22
+		cy.height = h * 0.45
+		cy.radial_segments = 6
+		cy.material = B.mat(glow, 0.3, 0.6)
+		cm.mesh = cy
+		cm.position = c + Vector3(sx * 0.15, h + cy.height / 2.0, -sz * 0.1)
+		cm.rotation = Vector3(0.15, 0.4, -0.1)
+		B.deco.add_child(cm)
+	keep_out.append([c, Vector2(sx, sz).length() / 2.0 + 2.0])
+
+
+## Solid tilted crystal shard (collides) rooted at p.
+func _shard(p: Vector3, h: float, w: float, tilt: float, yaw: float, col: Color) -> void:
+	var rot := Vector3(tilt, yaw, 0)
+	var bs := Basis.from_euler(rot)
+	B.box(p + bs * Vector3(0, h / 2.0 - 0.6, 0), Vector3(w, h, w), col, rot, true)
+
+
+## Flat paved street strip with curb lines (visual only, identical on every quality).
+func _road(a: Vector2, b: Vector2, w: float, col: Color, curb: Color) -> void:
+	var d := b - a
+	var mid := (a + b) / 2.0
+	var yaw := atan2(d.x, d.y)
+	for part in [[0.0, w, col, 0.02], [w / 2.0, 0.35, curb, 0.03], [-w / 2.0, 0.35, curb, 0.03]]:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(part[1], part[3], d.length() + w * 0.5)
+		bm.material = B.mat(part[2], 0.95)
+		mi.mesh = bm
+		var off := Vector3(cos(yaw), 0, -sin(yaw)) * float(part[0])
+		# child of a static body: merge_static folds every street into a few batched meshes
+		mi.transform = road_anchor.transform.affine_inverse() * Transform3D(Basis(Vector3.UP, yaw), Vector3(mid.x, part[3] / 2.0 + 0.005, mid.y) + off)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		road_anchor.add_child(mi)
 
 
 # ======================================================================= MUSTAFAR
@@ -647,7 +756,9 @@ func _terrain(layout: String) -> void:
 			B.complex(p, 0.0, spec[0], spec[1], 7.0, spec[2], spec[3], spec[4] if spec.size() > 4 else 1)
 			rooms_keep.append(p)
 			terrain_pieces += 1
-		if _try_place(1, 14.0, 14.0, put_cx) == 0:
+		if layout == "christophsis":
+			put_cx.call(Vector3(-45, 0, 40), 14.0)   # hand-placed west of CHARLIE (city block layout)
+		elif _try_place(1, 14.0, 14.0, put_cx) == 0:
 			# crowded map: deterministic grid scan (doesn't touch `r`) for the first spot that fits
 			var done := false
 			for rad in [12.5, 11.0]:
@@ -674,7 +785,9 @@ func _terrain(layout: String) -> void:
 		"mustafar":
 			_try_place(2, 7.0, 9.0, plat_fn)        # refinery decks
 			_try_place(3, 6.0, 9.0, hill_fn)        # basalt mounds
-		"christophsis", "umbara":
+		"christophsis":
+			pass   # hand-built city: towers, causeway and outcrops carry the elevation and cover
+		"umbara":
 			_try_place(2, 7.0, 9.0, plat_fn)
 			_try_place(4, 7.0, 11.0, hill_fn)
 		"felucia":
