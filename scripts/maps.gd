@@ -472,8 +472,73 @@ func _umbara() -> void:
 	B.prop("container_structure", Vector3(38, 0, 28), -0.3, 4.0, "box", Color(0.6, 0.5, 0.9))
 	for i in 8:
 		B.prop("plant", Vector3(r.randf_range(-70, 70), 0, r.randf_range(-70, 70)), r.randf() * TAU, r.randf_range(2.0, 4.0), "none", Color(0.4, 1.2, 1.0))
-	_scatter("crate", 18, Rect2(-70, -70, 140, 140), 1.0, 1.3, "box", Color.WHITE, [])
-	_scatter("rock_large", 8, Rect2(-80, -80, 160, 160), 2.0, 3.5, "box", Color(0.4, 0.3, 0.6), [])
+	# ---------------- v1.4 Umbara redo: militarised night airbase
+	var hull := Color(0.26, 0.24, 0.36)
+	var cyan := Color(0.3, 1.0, 0.95)
+	var mag := Color(1.0, 0.3, 0.85)
+	# signature landmark: the Umbaran Command Spire at the head of the runway (46 m, angular, four
+	# solid fins, glowing bands, red beacon), visible from the whole base
+	var sp := Vector3(0, 0, -64)
+	var spire: StaticBody3D = B.cyl(sp, 4.2, 0.35, 46.0, hull, true, 6)
+	for k in 4:
+		var a := TAU * float(k) / 4.0 + PI / 4.0
+		B.box(sp + Vector3(sin(a), 0, cos(a)) * 4.6 + Vector3(0, 9.0, 0), Vector3(0.7, 18.0, 4.0), hull.darkened(0.15), Vector3(0, a, 0), true)
+	for k in 5:
+		var ring := CylinderMesh.new()
+		var f := 0.12 + 0.16 * float(k)
+		ring.top_radius = lerpf(4.2, 0.35, f + 0.012) + 0.12
+		ring.bottom_radius = lerpf(4.2, 0.35, f) + 0.12
+		ring.height = 0.5
+		ring.radial_segments = 6
+		ring.material = B.mat(cyan if k % 2 == 0 else mag, 0.4, 2.0)
+		var rm := MeshInstance3D.new()
+		rm.mesh = ring
+		rm.position = Vector3(0, -23.0 + f * 46.0, 0)
+		rm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		spire.add_child(rm)
+	var bc := BoxMesh.new()
+	bc.size = Vector3(0.9, 0.9, 0.9)
+	bc.material = B.mat(Color(1.0, 0.15, 0.1), 0.4, 3.0)
+	var beacon := MeshInstance3D.new()
+	beacon.mesh = bc
+	beacon.position = Vector3(0, 23.4, 0)
+	spire.add_child(beacon)
+	if B.q > 0:
+		B.light(sp + Vector3(0, 6, 7), cyan, 1.6, 22.0)
+	keep_out.append([sp, 10.0])
+	# runway + taxiways (visual, merged into the spire's body): show the lanes between the posts
+	road_anchor = spire
+	_road(Vector2(0, -56), Vector2(0, 66), 13.0, Color(0.1, 0.1, 0.15), cyan.darkened(0.2))
+	for tw in [[Vector2(-6, -18), Vector2(-35, -25)], [Vector2(6, -22), Vector2(40, -30)], [Vector2(0, 20), Vector2(5, 25)]]:
+		_road(tw[0], tw[1], 6.0, Color(0.13, 0.12, 0.19), mag.darkened(0.3))
+	# blast walls across both flanks (3.2 m, gaps to push through = chokepoints)
+	for wx in [[-48.0, -30.0], [30.0, 48.0]]:
+		var mx: float = (wx[0] + wx[1]) / 2.0
+		var wb: StaticBody3D = B.box(Vector3(mx, 1.6, 22), Vector3(wx[1] - wx[0], 3.2, 0.8), hull, Vector3.ZERO, true, true)
+		var stripe := MeshInstance3D.new()
+		var sm := BoxMesh.new()
+		sm.size = Vector3(wx[1] - wx[0] - 0.4, 0.18, 0.86)
+		sm.material = B.mat(mag if mx < 0 else cyan, 0.4, 1.6)
+		stripe.mesh = sm
+		stripe.position = Vector3(0, 1.1, 0)
+		wb.add_child(stripe)
+		keep_out.append([Vector3(mx, 0, 22), 10.0])
+	# parked Umbaran fighters on pads (solid), one per flank
+	for pf in [[Vector3(-62, 0, 38), 0.6], [Vector3(58, 0, 46), -0.5]]:
+		B.prop("landing_pad", pf[0], 0.0, 0.3, "none")
+		B.prop("gunship", pf[0] + Vector3(0, 0.3, 0), pf[1], 3.0, "box", Color(0.55, 0.5, 0.8))
+		keep_out.append([pf[0], 9.0])
+	# bioluminescent flora: solid glow-trees (trunk collides, glowing bulbs merged into it)
+	var gk := 0
+	for gp in [Vector3(-30, 0, -50), Vector3(30, 0, -55), Vector3(-55, 0, -40), Vector3(60, 0, -10), Vector3(-25, 0, 50),
+			Vector3(25, 0, 58), Vector3(-70, 0, 15), Vector3(72, 0, 18), Vector3(-15, 0, -30), Vector3(18, 0, 8),
+			Vector3(-42, 0, 5), Vector3(45, 0, -48), Vector3(-75, 0, -70), Vector3(70, 0, 70)]:
+		if _clear(gp, 1.0) and _body_clear(gp, 3.0):
+			_glow_tree(gp, 4.5 + float(gk % 3) * 1.5, cyan if gk % 2 == 0 else mag)
+			keep_out.append([gp, 3.5])
+			gk += 1
+	_scatter("crate", 14, Rect2(-70, -70, 140, 140), 1.0, 1.3, "box", Color.WHITE, [])
+	_scatter("rock_large", 6, Rect2(-80, -80, 160, 160), 2.0, 3.5, "box", Color(0.45, 0.35, 0.65), [])
 
 
 # ======================================================================= CHRISTOPHSIS
@@ -680,6 +745,28 @@ func _hive(p: Vector3, h: float, rad: float, col: Color, main: bool) -> void:
 		add.call(door, Vector3(0, -h / 2.0 + 2.0, rad * 0.98), Vector3.ZERO)
 		if B.q > 0:
 			B.light(p + Vector3(0, 3, rad + 2.0), Color(1.0, 0.5, 0.2), 1.5, 14.0)
+
+
+## Umbaran bioluminescent tree: solid trunk (collides), glowing bulbs and fronds merged into it.
+func _glow_tree(p: Vector3, h: float, glow: Color) -> void:
+	var b: StaticBody3D = B.cyl(p, 0.35, 0.18, h, Color(0.18, 0.14, 0.26), true, 7)
+	for k in 5:
+		var a := TAU * float(k) / 5.0
+		var fr := BoxMesh.new()
+		fr.size = Vector3(0.18, 0.12, 2.2)
+		fr.material = B.mat(glow.darkened(0.3), 0.6, 0.8)
+		var fm := MeshInstance3D.new()
+		fm.mesh = fr
+		fm.transform = Transform3D(Basis.from_euler(Vector3(0.45, a, 0)), Vector3(sin(a) * 0.9, h / 2.0 - 0.4, cos(a) * 0.9))
+		b.add_child(fm)
+		var bulb := BoxMesh.new()
+		bulb.size = Vector3(0.45, 0.45, 0.45)
+		bulb.material = B.mat(glow, 0.4, 2.5)
+		var bm := MeshInstance3D.new()
+		bm.mesh = bulb
+		bm.position = Vector3(sin(a) * 1.8, h / 2.0 - 1.1, cos(a) * 1.8)
+		bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.add_child(bm)
 
 
 ## Solid tilted crystal shard (collides) rooted at p.
