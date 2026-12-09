@@ -1119,6 +1119,67 @@ func _mustafar_landmarks(rock: Color, metal: Color) -> void:
 	B.prop("pipes", Vector3(15.2, 0, -3), 0.0, 1.6, "none")
 	if B.q > 0:
 		B.light(Vector3(12, 6.5, 5), Color(1.0, 0.5, 0.2), 1.2, 14.0)
+	# ---------------- v1.4 Mustafar redo
+	var amber := Color(0.85, 0.55, 0.15)
+	var ember := Color(1.0, 0.42, 0.12)
+	# signature landmark: the Klegger collector tower on the central refinery block, 34 m, with a
+	# collector arm reaching out over the main lava river (solid, out of reach) and a glowing intake
+	var tw := Vector3(0, 6, -8)
+	var tower: StaticBody3D = B.cyl(tw, 3.4, 2.0, 30.0, steel, true, 10)
+	for k in 4:
+		var band := CylinderMesh.new()
+		var f := 0.15 + 0.22 * float(k)
+		band.top_radius = lerpf(3.4, 2.0, f) + 0.15
+		band.bottom_radius = band.top_radius
+		band.height = 0.6
+		band.radial_segments = 10
+		band.material = B.mat(amber if k % 2 == 0 else steel.darkened(0.3), 0.6, 0.6 if k % 2 == 0 else 0.0)
+		var bm := MeshInstance3D.new()
+		bm.mesh = band
+		bm.position = Vector3(0, -15.0 + f * 30.0, 0)
+		tower.add_child(bm)
+	B.box(tw + Vector3(0, 31.0, 0), Vector3(7.0, 3.0, 7.0), steel.darkened(0.15), Vector3.ZERO, true)       # tower head
+	B.box(tw + Vector3(0, 30.0, 10.5), Vector3(2.6, 1.6, 17.0), steel, Vector3.ZERO, true)                # collector arm
+	var head: StaticBody3D = B.box(tw + Vector3(0, 26.6, 18.0), Vector3(4.0, 5.2, 4.0), steel.darkened(0.25), Vector3.ZERO, true)  # collector head over the river
+	var intake := MeshInstance3D.new()
+	var im := BoxMesh.new()
+	im.size = Vector3(3.2, 0.3, 3.2)
+	im.material = B.mat(ember, 0.5, 3.0)
+	intake.mesh = im
+	intake.position = Vector3(0, -2.7, 0)
+	head.add_child(intake)
+	if B.q > 0:
+		B.light(tw + Vector3(0, 18.0, 18.0), ember, 2.0, 24.0)
+	# catwalk flank routes (4 m decks at 4 m, solid edge rails, yellow stairs at the open ends):
+	# east along the side channel onto the refinery deck; west beside the western channel
+	for cw in [[Vector3(47, 0, 32.5), 33.0, false], [Vector3(-52, 0, -31), 34.0, true]]:
+		var c: Vector3 = cw[0]
+		var ln: float = cw[1]
+		B.box(c + Vector3(0, 3.8, 0), Vector3(4.0, 0.4, ln), steel, Vector3.ZERO, true)
+		for sx in [-1.0, 1.0]:
+			B.box(c + Vector3(sx * 1.95, 4.45, 0), Vector3(0.12, 0.9, ln - 0.6), amber, Vector3.ZERO, true)
+		var z := -ln / 2.0 + 4.0
+		while z < ln / 2.0 - 2.0:
+			for sx in [-1.0, 1.0]:
+				B.cyl(c + Vector3(sx * 1.6, 0, z), 0.22, 0.22, 3.6, steel.darkened(0.3), true, 6)
+			z += 8.0
+		B.stairs(c + Vector3(0, 0, ln / 2.0 + 10.0), c + Vector3(0, 4.0, ln / 2.0 + 0.3), 3.4, "STAIRS UP: CATWALK")
+		if cw[2]:
+			B.stairs(c + Vector3(0, 0, -ln / 2.0 - 10.0), c + Vector3(0, 4.0, -ln / 2.0 - 0.3), 3.4, "STAIRS UP: CATWALK")
+		B.decks.append(c + Vector3(0, 4.0, 0))
+	# Medium/High: glowing ember cracks in the ground near the rivers (visual only; Low skips)
+	if B.q > 0:
+		for ep in [Vector3(-20, 0, 12), Vector3(22, 0, -2), Vector3(-45, 0, -8), Vector3(60, 0, 20), Vector3(-10, 0, 40), Vector3(30, 0, -55)]:
+			for k in 3:
+				var cr := MeshInstance3D.new()
+				var cm := BoxMesh.new()
+				cm.size = Vector3(0.25, 0.03, rd.randf_range(1.5, 3.5))
+				cm.material = B.mat(ember, 0.5, 2.2)
+				cr.mesh = cm
+				cr.position = ep + Vector3(rd.randf_range(-2, 2), 0.02, rd.randf_range(-2, 2))
+				cr.rotation = Vector3(0, rd.randf() * TAU, 0)
+				cr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				B.deco.add_child(cr)
 	# solid dressing (collides): built on every quality so collision is identical
 	for p in [Vector3(70, 0, 30), Vector3(40, 0, -40), Vector3(-80, 0, -40), Vector3(-30, 0, 60)]:
 		B.prop("container_structure", p, rd.randf() * TAU, 3.5, "none", Color(0.7, 0.5, 0.4))
